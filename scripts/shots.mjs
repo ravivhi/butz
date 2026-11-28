@@ -52,8 +52,8 @@ for (const [tag, viewport] of [['tablet', { width: 1024, height: 768 }], ['phone
   await shot('07-notebook');
   await page.getByTestId('envelope').click();
   await shot('08-reveal');
-  await page.evaluate(() => window.__butz.go({ name: 'shop' }));
-  await shot('09-shop');
+  await page.evaluate(() => window.__butz.go({ name: 'notebooks' }));
+  await shot('09-notebooks');
   await page.evaluate(() => window.__butz.go({ name: 'parent' }));
   await shot('10-parent-report');
   await page.close();

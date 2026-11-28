@@ -1,4 +1,4 @@
-/* Home (SPEC R-N1): one huge Map button (the only way to a game), notebooks, shop. First-run setup starts with the child's gender (R-PA2). */
+/* Home (SPEC R-N1): one huge Map button (the only way to a game), notebooks (locked ones are bought there). First-run setup starts with the child's gender (R-PA2). */
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { createProfile, go, switchProfile, useProfile, useStore } from '../state/store';
@@ -88,8 +88,8 @@ export function Home() {
           <Big label="מִשְׂחָק" emoji="🎮" size="xl" color={pal.green} onPress={() => go({ name: 'map' })} testID="nav-map" glow />
         </View>
         <View style={{ flexDirection: landscape ? 'column' : ROW, gap: s(14), flexWrap: 'wrap', justifyContent: 'center' }}>
+          {/* no shop button (owner, 28 Nov 2026): locked notebooks are bought right in the notebooks screen */}
           <Big label="מַחְבָּרוֹת" emoji={surprise ? '✉️' : '📒'} size="m" color={pal.purple} onPress={() => go({ name: 'notebooks' })} testID="nav-notebooks" glow={surprise} />
-          <Big label="חֲנוּת" emoji="🛍️" size="m" color={pal.pink} onPress={() => go({ name: 'shop' })} testID="nav-shop" />
         </View>
       </View>
     </Screen>

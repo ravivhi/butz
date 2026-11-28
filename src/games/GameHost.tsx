@@ -333,20 +333,18 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
       ) : null}
       <View style={{ flex: 1, padding: s(10) }}>
         {phase === 'mission' ? (
-          <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: s(14), paddingVertical: s(8) }} testID="mission">
+          // Only the letter-picker games (balloons, writing) get this screen (owner, 28 Nov 2026): no instructions card,
+          // and the start button sits below the scrolling letters so it is always on screen.
+          <View style={{ flex: 1, alignItems: 'center', gap: s(10) }} testID="mission">
             <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(12) }}>
-              <Text style={{ fontSize: s(spec?.pick ? 56 : 90) }}>{game.icon}</Text>
-              <Txt size={32} font="read">{game.name}</Txt>
+              <Text style={{ fontSize: s(48) }}>{game.icon}</Text>
+              <Txt size={30} font="read">{game.name}</Txt>
             </View>
-            <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(12), maxWidth: s(720), paddingHorizontal: s(8) }}>
-              {spec?.pick ? null : <Butz size={oriSize} mood="talk" />}
-              <Card style={{ flexShrink: 1 }}>
-                <View testID="mission-text"><Txt size={24} font="read">{mission}</Txt></View>
-              </Card>
-            </View>
-            {spec?.pick ? <LetterPicker picks={picks} onToggle={togglePick} girl={gender === 'girl'} /> : null}
-            <Big label="יוֹצְאִים!" emoji="▶️" color={pal.green} onPress={start} testID="go" glow />
-          </ScrollView>
+            <ScrollView style={{ flex: 1, alignSelf: 'stretch' }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: s(4) }}>
+              <LetterPicker picks={picks} onToggle={togglePick} girl={gender === 'girl'} />
+            </ScrollView>
+            <Big label="לַמִּשְׂחָק!" emoji="▶️" color={pal.green} onPress={start} testID="go" glow />
+          </View>
         ) : null}
         {phase === 'demo' && item?.demo ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: s(18) }} testID="demo">

@@ -60,7 +60,6 @@ export function allSpokenTexts(): Spoken[] {
   add('talk', ...allPhrases(), BUTZ);
   for (const gender of ['boy', 'girl'] as const) {
     for (let n = 1; n <= 45; n++) add('talk', needMore(n, gender));
-    add('talk', g(SAY.inShop, gender));
   }
   cache = [...out].map(([text, kind]) => ({ text, kind }));
   return cache;

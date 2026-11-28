@@ -1,5 +1,6 @@
-/* Sticker notebooks, surprise envelopes and the shop (SPEC §10). Tap-only; nothing is ever taken away.
-   Stickers are alive (LiveSticker); the shop only offers notebooks for the child's gender; nothing is read aloud unasked
+/* Sticker notebooks and surprise envelopes (SPEC §10). Tap-only; nothing is ever taken away.
+   Stickers are alive (LiveSticker); a locked notebook (child's gender only) is bought by tapping it — there is no
+   separate shop (owner, 28 Nov 2026); nothing is read aloud unasked
    (spoken lines only with the parent's autoSpeak setting; otherwise sound effects). */
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, Text, View } from 'react-native';
@@ -9,7 +10,6 @@ import { makeRng } from '../engine/rng';
 import { SAY, g, needMore } from '../engine/phrases';
 import { back, current, go, replace, updateProfile, useProfile } from '../state/store';
 import { Big, Burst, Card, HelpButton, Round, Screen, TopBar, Txt } from '../ui/kit';
-import { Butz } from '../ui/Butz';
 import { LiveSticker } from '../ui/LiveSticker';
 import { ROW, useLayout, usePalette, useSettings } from '../ui/theme';
 import { RATE, say } from '../services/speech';
@@ -26,6 +26,13 @@ export function Notebooks() {
   const { s } = useLayout();
   const price = envelopePrice(p.wallet);
   const can = p.wallet.stars >= price;
+  const nbPrice = notebookPrice(p.wallet);
+  const buy = (id: string) => {
+    let ok = false;
+    updateProfile((pp) => { ok = buyNotebook(pp.wallet, id).ok; });
+    if (ok) { sfx('win'); talk(g(SAY.newNotebook, p.gender)); go({ name: 'notebook', id }); }
+    else talk(needMore(nbPrice - p.wallet.stars, p.gender));
+  };
   const shown = [...notebooksFor(p.gender), ...p.wallet.owned.map((id) => NOTEBOOK[id]).filter((n) => n && n.gender !== 'all' && n.gender !== p.gender)];
   return (
     <Screen testID="notebooks">
@@ -46,11 +53,12 @@ export function Notebooks() {
           const pr = progress(p.wallet, n.id);
           return (
             <Pressable key={n.id} testID={'nb-' + n.id} accessibilityLabel={n.name}
-              onPress={() => { if (owned) go({ name: 'notebook', id: n.id }); else { talk([n.name, g(SAY.inShop, p.gender)]); go({ name: 'shop' }); } }}>
+              onPress={() => (owned ? go({ name: 'notebook', id: n.id }) : buy(n.id))}>
               <Card color={owned ? n.color : '#CFD8DC'} style={{ width: s(150), height: s(180), alignItems: 'center', justifyContent: 'center', gap: s(6), opacity: owned ? 1 : 0.6 }}>
                 <Text style={{ fontSize: s(60) }}>{owned ? n.cover : '🔒'}</Text>
                 <Txt size={16} font="read" color="#FFFFFF">{n.name}</Txt>
-                {owned ? <Txt size={18} font="uiHeavy" color="#FFFFFF">{notebookFull(p.wallet, n.id) ? `${GOLD_STICKER} ${pr.have}/${pr.total}` : `${pr.have}/${pr.total}`}</Txt> : null}
+                {owned ? <Txt size={18} font="uiHeavy" color="#FFFFFF">{notebookFull(p.wallet, n.id) ? `${GOLD_STICKER} ${pr.have}/${pr.total}` : `${pr.have}/${pr.total}`}</Txt>
+                  : <View testID={'price-' + n.id}><Txt size={20} font="uiHeavy" color="#FFFFFF">{`${nbPrice} ⭐`}</Txt></View>}
               </Card>
             </Pressable>
           );
@@ -183,46 +191,6 @@ export function NotebookView({ id, open }: { id: string; open?: boolean }) {
         </Pressable>
       ) : null}
       <Burst run={burst} emojis={['⭐', '✨', '🎉', stickerEmoji(fresh ?? '')]} />
-    </Screen>
-  );
-}
-
-export function Shop() {
-  const p = useProfile()!;
-  const pal = usePalette();
-  const { s } = useLayout();
-  const nbPrice = notebookPrice(p.wallet);
-  const forSale = notebooksFor(p.gender).filter((n) => !p.wallet.owned.includes(n.id));
-  const buy = (id: string) => {
-    let ok = false;
-    updateProfile((pp) => { ok = buyNotebook(pp.wallet, id).ok; });
-    if (ok) { sfx('win'); talk(g(SAY.newNotebook, p.gender)); go({ name: 'notebook', id }); }
-    else { talk(needMore(nbPrice - p.wallet.stars, p.gender)); }
-  };
-  return (
-    <Screen testID="shop" bg="#FFE3F1">
-      <TopBar onClose={back} closeEmoji="🏠" stars={p.wallet.stars}>
-        <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(10) }}>
-          <Txt size={26} font="read">{'חֲנוּת'}</Txt>
-          <HelpButton text={g(SAY.shopHelp, p.gender)} size={46} />
-        </View>
-      </TopBar>
-      <ScrollView contentContainerStyle={{ padding: s(14), gap: s(16), alignItems: 'center' }}>
-        {/* no surprise envelope here (owner, 28 Nov 2026): stickers come only through the notebooks (מַחְבָּרוֹת) */}
-        <View style={{ flexDirection: ROW, flexWrap: 'wrap', justifyContent: 'center', gap: s(14) }}>
-          {forSale.map((n) => (
-            <Pressable key={n.id} onPress={() => buy(n.id)} testID={'buy-' + n.id} accessibilityLabel={n.name}>
-              <Card color={n.color} style={{ width: s(150), height: s(200), alignItems: 'center', justifyContent: 'center', gap: s(6) }}>
-                <Text style={{ fontSize: s(56) }}>{n.cover}</Text>
-                <Txt size={15} font="read" color="#FFFFFF">{n.name}</Txt>
-                <Text style={{ fontSize: s(18) }}>{n.stickers.slice(1, 4).join(' ')}</Text>
-                <Txt size={22} font="uiHeavy" color="#FFFFFF">{`${nbPrice} ⭐`}</Txt>
-              </Card>
-            </Pressable>
-          ))}
-        </View>
-        {!forSale.length ? <Butz size={s(120)} mood="cheer" /> : null}
-      </ScrollView>
     </Screen>
   );
 }

@@ -21,7 +21,7 @@ acceptance criteria. This file is the practical guide: commands, layout, rules, 
 | All fast checks | `npm run check` = content validation + engine unit tests + type check |
 | Engine unit tests | `npm test` (Node's built-in runner, native TypeScript, ~1 s) |
 | Content rules + spine report | `npm run validate` |
-| End-to-end (web, Edge) | `npm run e2e` (builds `dist/`, serves it on :8099, Playwright with a fake speech engine) |
+| End-to-end (web, Edge) | `npm run e2e` (builds `dist/`, serves it on :8099, Playwright with a fake speech engine). **Runs on GitHub after every push (`.github/workflows/e2e.yml`); never run it locally (too slow, owner 28 Nov 2026)** — locally use `npm run check` |
 | Screenshots for review / the store | `npm run build:web`, `node scripts/serve.mjs dist 8099`, then `node scripts/shots.mjs` → `test-results/shots/` |
 | Regenerate sound effects | `node scripts/make-sfx.mjs` |
 | Neural Hebrew audio for every spoken line | `npm run audio` (Azure Speech key needed — [docs/AUDIO.md](docs/AUDIO.md)); `npm run audio -- --dry` counts lines |
@@ -152,6 +152,7 @@ tests/e2e/app.spec.ts   Playwright flows; scripts/serve.mjs serves dist/
 | Grown-ups area (gate, report, settings, voice check, children) | removed by the owner (27 Nov 2026); one child per device, settings fixed to the defaults |
 | Parents area v2 (owner, 27 Nov 2026): ⚙️ top-left on Home → multiplication gate (6–9 × 6–9) → today's minutes, the week, per game 🟢🟡🔴 + level dots, "צפה בדוגמה" (example at the current level, nothing recorded) | done (`src/screens/Parent.tsx`, `parentSummary` in `src/engine/report.ts`, play time in `src/services/playTime.ts` → `Profile.playMs`) |
 | Owner changes, 28 Nov 2026 | no instructions card (games start at once; the letter picker stays); 🃏 memory pairs a print letter with the same letter in cursive (no pictures, no 🔊); the 💡 hint = that answer is logged as not right (`Attempt.hint`) and the game gives no stars (`SAY.hintNoStars`), the parents area shows 💡 per game; no surprise envelope in the shop (stickers only through the notebooks) | done |
+| Owner changes, 28 Nov 2026 (2) | the letter-picker screen (🎈 balloons, ✍️ writing) has no instructions card and its start button **לַמִּשְׂחָק!** is pinned below the scrolling letters (always on screen); no shop: Home has only מַחְבָּרוֹת, and a locked notebook shows its price and is bought by tapping it | done |
 | Sounds | only game feedback (right/wrong, pop, hop, match, stroke done, stars/win) and gifts/stickers (envelope, sticker, notebook); **no sound on button taps** (owner, 27 Nov 2026) |
 | Phone back button (Android, TWA, browser) | done (`src/services/backButton.ts`) |
 | App icons, splash, Play store graphics, Android package id | done |

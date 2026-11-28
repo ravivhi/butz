@@ -17,7 +17,7 @@ import { initBackButton } from './src/services/backButton';
 import { Home, Setup } from './src/screens/Home';
 import { Placement, Play } from './src/screens/Play';
 import { MapScreen } from './src/screens/Map';
-import { NotebookView, Notebooks, Shop } from './src/screens/Stickers';
+import { NotebookView, Notebooks } from './src/screens/Stickers';
 import { Gate, ParentArea, Preview } from './src/screens/Parent';
 import { initPlayTime } from './src/services/playTime';
 
@@ -37,7 +37,6 @@ function Router() {
     case 'placement': return <Placement />;
     case 'notebooks': return <Notebooks />;
     case 'notebook': return <NotebookView key={r.id} id={r.id} open={r.open} />;
-    case 'shop': return <Shop />;
     case 'gate': return <Gate />;
     case 'parent': return <ParentArea />;
     case 'preview': return <Preview key={r.game} game={r.game} />;

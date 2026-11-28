@@ -50,7 +50,6 @@ export type Route =
   | { name: 'placement' }
   | { name: 'notebooks' }
   | { name: 'notebook'; id: string; open?: boolean }
-  | { name: 'shop' }
   | { name: 'gate' }
   | { name: 'parent' }
   | { name: 'preview'; game: string };

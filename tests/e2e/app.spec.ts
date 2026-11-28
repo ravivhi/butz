@@ -273,6 +273,9 @@ test('writing: each letter is written in print and then in cursive, along the st
   await firstRun(page, 'עדי', true, 'boy');
   await freePlay(page, 'letterTrace');
   await expect(page.getByTestId('picker')).toBeVisible();
+  await expect(page.getByTestId('mission-text')).toHaveCount(0); // no instructions card
+  await expect(page.getByTestId('go')).toBeInViewport({ ratio: 1 }); // the start button is on screen without scrolling
+  await expect(page.getByTestId('go')).toContainText(N('לַמִּשְׂחָק'));
   await tap(page, 'pick-gimel');
   await tap(page, 'go');
   await expect(page.getByTestId('trace-board')).toBeVisible();
@@ -302,6 +305,8 @@ test('balloons: the letter is shown in print, the balloons are in cursive, and t
   await firstRun(page, 'ליה');
   await freePlay(page, 'balloonPop');
   await expect(page.getByTestId('picker')).toBeVisible();
+  await expect(page.getByTestId('mission-text')).toHaveCount(0);
+  await expect(page.getByTestId('go')).toBeInViewport({ ratio: 1 });
   await tap(page, 'pick-finalMem');
   await tap(page, 'pick-shin');
   await tap(page, 'pick-alef');
@@ -420,28 +425,32 @@ test('parents area: ⚙️ → a multiplication question → time, week, a colou
   expect(errors).toEqual([]);
 });
 
-test('shop: notebooks follow the gender, cost 5 stars at first, and too few stars just boings', async ({ page }) => {
+test('notebooks: locked ones follow the gender, are bought by tapping them, cost 5 stars at first; too few stars does nothing', async ({ page }) => {
   const errors = trackErrors(page);
   await firstRun(page, 'גל');
-  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 3; (window as any).__butz.go({ name: 'shop' }); });
-  await expect(page.getByTestId('buy-princess')).toBeVisible();
-  await expect(page.getByTestId('buy-sports')).toHaveCount(0);
-  await expect(page.getByTestId('buy-magic')).toHaveCount(0);
-  // no surprise envelope in the shop: stickers come only through the notebooks
-  await expect(page.getByTestId('buy-envelope')).toHaveCount(0);
-  await expect(page.getByTestId('buy-princess')).toContainText('5 ⭐');
-  await tap(page, 'buy-princess');
+  await expect(page.getByTestId('nav-shop')).toHaveCount(0); // no shop button on Home
+  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 3; });
+  await tap(page, 'nav-notebooks');
+  await expect(page.getByTestId('nb-princess')).toBeVisible();
+  await expect(page.getByTestId('nb-sports')).toHaveCount(0);
+  await expect(page.getByTestId('nb-magic')).toHaveCount(0);
+  await expect(page.getByTestId('price-princess')).toContainText('5 ⭐');
+  await tap(page, 'nb-princess');
   await page.waitForTimeout(500);
   expect(await spoken(page)).toEqual([]);
+  await expect(page.getByTestId('notebooks')).toBeVisible();
   expect((await state(page)).profiles[0].wallet.owned).not.toContain('princess');
-  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 12; (window as any).__butz.go({ name: 'shop' }); });
-  await tap(page, 'buy-princess');
+  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 12; (window as any).__butz.go({ name: 'home' }); });
+  await tap(page, 'nav-notebooks');
+  await tap(page, 'nb-princess');
   await expect(page.getByTestId('notebook')).toBeVisible();
   const w = (await state(page)).profiles[0].wallet;
   expect(w.owned).toContain('princess');
   expect(w.stars).toBe(7);
-  await page.evaluate(() => (window as any).__butz.go({ name: 'shop' }));
-  await expect(page.getByTestId('buy-sea')).toContainText('10 ⭐');
+  await tap(page, 'close');
+  await expect(page.getByTestId('notebooks')).toBeVisible();
+  await expect(page.getByTestId('price-princess')).toHaveCount(0);
+  await expect(page.getByTestId('price-sea')).toContainText('10 ⭐');
   expect(errors).toEqual([]);
 });
 
@@ -513,7 +522,7 @@ test("the phone's back button goes one screen back, and leaves the app only from
   await expect(page.getByTestId('home')).toBeVisible();
 
   // leaving a screen with the app's own ✕ also drops the extra entry
-  await tap(page, 'nav-shop');
+  await tap(page, 'nav-notebooks');
   await expect.poll(guard).toBe(true);
   await tap(page, 'close');
   await expect(page.getByTestId('home')).toBeVisible();

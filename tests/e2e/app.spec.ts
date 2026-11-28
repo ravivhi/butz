@@ -434,7 +434,7 @@ test('notebooks: locked ones follow the gender, are bought by tapping them, cost
   await tap(page, 'nav-notebooks');
   await expect(page.getByTestId('nb-princess')).toBeVisible();
   await expect(page.getByTestId('nb-sports')).toHaveCount(0);
-  await expect(page.getByTestId('nb-magic')).toHaveCount(0);
+  await expect(page.getByTestId('price-magic')).toHaveCount(0); // a starter notebook she already owns: no price
   await expect(page.getByTestId('price-princess')).toContainText('5 ⭐');
   await tap(page, 'nb-princess');
   await page.waitForTimeout(500);

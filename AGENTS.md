@@ -16,6 +16,7 @@ acceptance criteria. This file is the practical guide: commands, layout, rules, 
 | What | Command |
 |------|---------|
 | Install dependencies (into `node_modules/` here) | `npm ci` |
+| **After every `git push` (agents)** | start `node scripts/watch-ci.mjs` in the background (it waits quietly and prints one line, plus the failing tests on a failure); on a failure fix it, `npm run check`, push again and watch again — without being asked |
 | Run on a phone/tablet | `npx expo start` → scan the QR code with **Expo Go** (same Wi-Fi). Corporate network/VPN: `npx expo start --tunnel` |
 | Run in a browser | `npx expo start --web` (Edge has the best Hebrew voice) |
 | All fast checks | `npm run check` = content validation + engine unit tests + type check |

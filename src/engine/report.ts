@@ -42,6 +42,8 @@ export function buildReport(l: Learner, now: number): Report {
 export type GameStatus = 'none' | 'new' | 'good' | 'ok' | 'hard';
 /** Last `window` answers of a game; first-try answers without a hint count as success (a 💡 answer is logged as not ok). */
 export const PARENT = { window: 20, minTries: 4, good: 0.8, ok: 0.6 };
+/** A success for the parents: right with no help (a memory board done with no hint counts too, see Attempt.alone). */
+export const parentOk = (a: Attempt): boolean => a.ok && (!a.help || !!a.alone);
 export interface GameRow { game: GameId; status: GameStatus; level: number; max: number; tries: number; rate: number | null; hints: number }
 export interface DayRow { day: string; weekday: number; minutes: number; answers: number; ok: number; stars: number }
 export interface ParentSummary { todayMin: number; week: DayRow[]; weekMin: number; weekStars: number; weekRate: number | null; games: GameRow[] }
@@ -49,7 +51,7 @@ export interface ParentSummary { todayMin: number; week: DayRow[]; weekMin: numb
 export function gameStatus(atts: Attempt[]): { status: GameStatus; rate: number | null } {
   if (!atts.length) return { status: 'none', rate: null };
   const last = atts.slice(-PARENT.window);
-  const rate = last.filter((a) => a.ok && !a.help).length / last.length;
+  const rate = last.filter(parentOk).length / last.length;
   if (last.length < PARENT.minTries) return { status: 'new', rate };
   return { status: rate >= PARENT.good ? 'good' : rate >= PARENT.ok ? 'ok' : 'hard', rate };
 }
@@ -63,7 +65,7 @@ export function parentSummary(l: Learner, playMs: Record<string, number> | undef
     const xs = l.recent.filter((a) => dayKey(a.t) === day);
     return {
       day, weekday: new Date(t).getDay(), minutes: minutes(playMs?.[day]),
-      answers: xs.length, ok: xs.filter((a) => a.ok && !a.help).length,
+      answers: xs.length, ok: xs.filter(parentOk).length,
       stars: sessions.filter((x) => x.day === day).reduce((n, x) => n + x.stars, 0),
     };
   });

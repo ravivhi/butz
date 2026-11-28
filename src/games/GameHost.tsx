@@ -169,7 +169,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     // the 💡 hint counts as not right: for the learner, the stars and the parents area
     const hint = st.current.itemHint;
     if (hint) { ok = false; h = 2; }
-    const a: Attempt = { t: Date.now(), skill: it.skill, game: it.game, item: it.id, ok, help: h, first: st.current.first, ms: Date.now() - st.current.t0, review: spec?.mode === 'review', ...(hint ? { hint: true } : {}) };
+    const a: Attempt = { t: Date.now(), skill: it.skill, game: it.game, item: it.id, ok, help: h, first: st.current.first, ms: Date.now() - st.current.t0, review: spec?.mode === 'review', ...(hint ? { hint: true } : {}), ...(it.supported && ok && raw === 0 ? { alone: true } : {}) };
     st.current.log.push(a);
     st.current.credit.push(itemCredit(it.answer !== undefined, h));
     const lv = { moved: 0 };

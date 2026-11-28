@@ -39,6 +39,12 @@ test('parents area: today and the week come from play time, answers and stars; e
   assert.equal(sum.games.length, 8);
 });
 
+test('parents area: a memory board done alone is a success, even though memory is logged as supported', () => {
+  const mem = (i: number, alone: boolean): Attempt => ({ ...att('memoryMatch', true, i, 1), ...(alone ? { alone: true } : {}) });
+  assert.equal(gameStatus(Array.from({ length: 10 }, (_, i) => mem(i, true))).status, 'good');
+  assert.equal(gameStatus(Array.from({ length: 10 }, (_, i) => mem(i, false))).status, 'hard');
+});
+
 test('parents area: an answer with the 💡 hint is not a success and is counted per game', () => {
   const l = newLearner();
   const hinted = (i: number): Attempt => ({ ...att('balloonPop', false, i, 2), hint: true });

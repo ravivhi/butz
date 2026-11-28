@@ -13,6 +13,7 @@ export interface Attempt {
   fresh?: boolean;  // item never answered correctly before (set by record)
   review?: boolean;
   hint?: boolean;   // the 💡 hint was used on this item: logged as not right (owner, 28 Nov 2026)
+  alone?: boolean;  // a supported item (memory: always logged with help 1) done with no real help: a success for the parents area
 }
 
 export type Status = 'introduced' | 'practising' | 'mastered';

@@ -38,3 +38,13 @@ test('parents area: today and the week come from play time, answers and stars; e
   assert.equal(sum.games.find((g) => g.game === 'balloonPop')!.status, 'none');
   assert.equal(sum.games.length, 8);
 });
+
+test('parents area: an answer with the 💡 hint is not a success and is counted per game', () => {
+  const l = newLearner();
+  const hinted = (i: number): Attempt => ({ ...att('balloonPop', false, i, 2), hint: true });
+  l.recent.push(...Array.from({ length: 8 }, (_, i) => att('balloonPop', true, i)), hinted(8), hinted(9));
+  const row = parentSummary(l, {}, [], T0).games.find((g) => g.game === 'balloonPop')!;
+  assert.equal(row.hints, 2);
+  assert.equal(row.rate, 0.8);
+  assert.equal(parentSummary(l, {}, [], T0).games.find((g) => g.game === 'syllableHop')!.hints, 0);
+});

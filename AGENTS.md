@@ -151,6 +151,7 @@ tests/e2e/app.spec.ts   Playwright flows; scripts/serve.mjs serves dist/
 | Rewards: 16 gendered notebooks × 30 live stickers (shiny ones), envelopes from 5 ⭐, notebooks from 5 ⭐, shop | done |
 | Grown-ups area (gate, report, settings, voice check, children) | removed by the owner (27 Nov 2026); one child per device, settings fixed to the defaults |
 | Parents area v2 (owner, 27 Nov 2026): ⚙️ top-left on Home → multiplication gate (6–9 × 6–9) → today's minutes, the week, per game 🟢🟡🔴 + level dots, "צפה בדוגמה" (example at the current level, nothing recorded) | done (`src/screens/Parent.tsx`, `parentSummary` in `src/engine/report.ts`, play time in `src/services/playTime.ts` → `Profile.playMs`) |
+| Owner changes, 28 Nov 2026 | no instructions card (games start at once; the letter picker stays); 🃏 memory pairs a print letter with the same letter in cursive (no pictures, no 🔊); the 💡 hint = that answer is logged as not right (`Attempt.hint`) and the game gives no stars (`SAY.hintNoStars`), the parents area shows 💡 per game; no surprise envelope in the shop (stickers only through the notebooks) | done |
 | Sounds | only game feedback (right/wrong, pop, hop, match, stroke done, stars/win) and gifts/stickers (envelope, sticker, notebook); **no sound on button taps** (owner, 27 Nov 2026) |
 | Phone back button (Android, TWA, browser) | done (`src/services/backButton.ts`) |
 | App icons, splash, Play store graphics, Android package id | done |

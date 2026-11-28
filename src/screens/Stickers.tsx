@@ -191,13 +191,8 @@ export function Shop() {
   const p = useProfile()!;
   const pal = usePalette();
   const { s } = useLayout();
-  const price = envelopePrice(p.wallet);
   const nbPrice = notebookPrice(p.wallet);
   const forSale = notebooksFor(p.gender).filter((n) => !p.wallet.owned.includes(n.id));
-  const buyEnvelope = () => {
-    if (p.wallet.stars < price) { talk(needMore(price - p.wallet.stars, p.gender)); return; }
-    go({ name: 'notebook', id: p.wallet.active, open: true });
-  };
   const buy = (id: string) => {
     let ok = false;
     updateProfile((pp) => { ok = buyNotebook(pp.wallet, id).ok; });
@@ -213,15 +208,7 @@ export function Shop() {
         </View>
       </TopBar>
       <ScrollView contentContainerStyle={{ padding: s(14), gap: s(16), alignItems: 'center' }}>
-        <Pressable onPress={buyEnvelope} testID="buy-envelope" accessibilityLabel="מעטפת הפתעה">
-          <Card style={{ flexDirection: ROW, alignItems: 'center', gap: s(14), minWidth: s(280) }}>
-            <Text style={{ fontSize: s(64) }}>✉️</Text>
-            <View style={{ alignItems: 'center' }}>
-              <Txt size={22} font="read">{'מַעֲטָפַת הַפְתָּעָה'}</Txt>
-              <Txt size={24} font="uiHeavy">{`${price} ⭐`}</Txt>
-            </View>
-          </Card>
-        </Pressable>
+        {/* no surprise envelope here (owner, 28 Nov 2026): stickers come only through the notebooks (מַחְבָּרוֹת) */}
         <View style={{ flexDirection: ROW, flexWrap: 'wrap', justifyContent: 'center', gap: s(14) }}>
           {forSale.map((n) => (
             <Pressable key={n.id} onPress={() => buy(n.id)} testID={'buy-' + n.id} accessibilityLabel={n.name}>

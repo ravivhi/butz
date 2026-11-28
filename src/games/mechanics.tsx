@@ -576,7 +576,7 @@ export function Memory(p: MechProps) {
             <Pressable key={o.id} testID={'card-' + o.id} accessibilityRole="button" accessibilityLabel={up ? o.text ?? o.say : 'קלף'} onPress={() => tap(o)} disabled={done}
               style={{ width: cell, height: cell, borderRadius: s(18), borderWidth: s(done ? 5 : 3), borderColor: done ? pal.good : pal.line, backgroundColor: up ? (done ? '#E9FBEF' : pal.card) : pal.purple, alignItems: 'center', justifyContent: 'center',
                 shadowColor: pal.line, shadowOffset: { width: 0, height: s(4) }, shadowOpacity: 1, shadowRadius: 0, elevation: 4 }}>
-              {up ? (o.text ? <Text style={{ fontFamily: o.font === 'cursive' ? FONT.cursive : FONT.read, fontSize: cell * (o.font === 'cursive' ? 0.7 : 0.48) * textScale, color: pal.ink, writingDirection: 'rtl' }}>{o.text}</Text> : <Text style={{ fontSize: cell * 0.55 }}>{o.emoji}</Text>)
+              {up ? (o.text ? <Text style={{ fontFamily: o.font === 'cursive' ? FONT.cursive : FONT.read, fontSize: cell * (o.font === 'cursive' ? 0.7 : o.text.length === 1 ? 0.62 : 0.48) * textScale, color: pal.ink, writingDirection: 'rtl' }}>{o.text}</Text> : <Text style={{ fontSize: cell * 0.55 }}>{o.emoji}</Text>)
                 : <Text style={{ fontSize: cell * 0.4 }}>⭐</Text>}
             </Pressable>
           );

@@ -191,11 +191,10 @@ function gBalloons(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
   });
 }
 
-/** Memory pairs per board by level; level 5 puts letters that look alike in cursive on the same board. */
+/** Memory pairs per board by level; level 5 puts letters that look alike in cursive on the same board.
+    A pair is one letter twice: once in print, once in cursive (owner, 28 Nov 2026: no pictures, nothing to hear). */
 const MEMORY_PAIRS = [3, 4, 5, 6, 6];
-/** Picture words for a letter's memory card: a short word that starts with that letter. */
-const memoryWords = (id: string): Word[] => WORDS.filter((w) => w.firstLetter === id && !w.units.includes('X.genuva') && w.syl.length <= 3);
-const MEMORY_OK = new Set(nonFinal(LETTERS).map((l) => l.id).filter((id) => memoryWords(id).length > 0));
+const MEMORY_OK = new Set(nonFinal(LETTERS).map((l) => l.id));
 
 function gMemory(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
   const L = levelOf(spec, ctx);
@@ -205,30 +204,23 @@ function gMemory(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
   const pairs = ctx.fewerChoices ? 3 : byLevel(MEMORY_PAIRS, L);
   return Array.from({ length: n }, (_, i) => {
     const chosen: string[] = [];
-    const sounds = new Set<string>(), pics = new Set<string>(), shapes = new Set<string>();
-    const words: Record<string, Word> = {};
+    const sounds = new Set<string>(), shapes = new Set<string>();
     const lead = focus && MEMORY_OK.has(focus) && (i === 0 || ctx.rng.chance(0.6)) ? focus : ctx.rng.pick(pool.length ? pool : filler);
     const alike = L >= 5 ? ctx.rng.shuffle(filler.filter((id) => (CURSIVE_SIMILAR[LETTER[lead].base] ?? []).includes(LETTER[id].base))) : [];
     for (const id of [lead, ...alike, ...ctx.rng.shuffle(pool), ...ctx.rng.shuffle(filler)]) {
       if (chosen.length >= pairs) break;
-      // one card per sound, picture and cursive shape (בּ/ב and שׁ/שׂ look the same): one match per picture (R-H2)
+      // one card per sound and per shape (בּ/ב and שׁ/שׂ look the same): exactly one match for every card (R-H2)
       if (chosen.includes(id) || sounds.has(LETTER[id].sound) || shapes.has(LETTER[id].base)) continue;
-      const w = ctx.rng.shuffle(memoryWords(id)).find((x) => !pics.has(x.emoji));
-      if (!w) continue;
       chosen.push(id);
       sounds.add(LETTER[id].sound);
       shapes.add(LETTER[id].base);
-      pics.add(w.emoji);
-      words[id] = w;
     }
+    // L: the letter in cursive, P: the same letter in print. Nothing to say: the item has no 🔊.
     const cards: Option[] = chosen.flatMap((id) => [
-      { id: 'L:' + id, text: LETTER[id].base, font: 'cursive' as const, say: LETTER[id].say },
-      { id: 'P:' + id, emoji: words[id].emoji, say: words[id].say ?? words[id].text },
+      { id: 'L:' + id, text: LETTER[id].base, font: 'cursive' as const },
+      { id: 'P:' + id, text: LETTER[id].base, font: 'read' as const },
     ]);
-    return {
-      id: `mem:${lead}:${i}`, skill: 'L.' + lead, game: 'memoryMatch', level: L, options: ctx.rng.shuffle(cards), supported: true,
-      say: chosen.map((id) => nfc(`${LETTER[id].say}, כְּמוֹ ${words[id].text}`)),
-    };
+    return { id: `mem:${lead}:${i}`, skill: 'L.' + lead, game: 'memoryMatch', level: L, options: ctx.rng.shuffle(cards), supported: true };
   });
 }
 

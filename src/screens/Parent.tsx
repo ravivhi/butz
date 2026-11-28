@@ -164,6 +164,7 @@ export function ParentArea() {
                     <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(10), flexWrap: 'wrap' }}>
                       <Txt size={16} font="uiMed" center={false}>{`${STATUS[g.status].dot} ${word(g.status, p.gender)}`}</Txt>
                       {g.status !== 'none' ? <LevelDots level={g.level} max={g.max} /> : null}
+                      {g.hints ? <View testID={'hints-' + g.game}><Txt size={14} font="uiMed" color={pal.soft} center={false}>{`💡 ${g.hints} רמזים`}</Txt></View> : null}
                     </View>
                   </View>
                 </View>
@@ -175,7 +176,7 @@ export function ParentArea() {
               </Card>
             );
           })}
-          <Txt size={14} font="uiMed" color={pal.soft}>{'🟢 מצליח · 🟡 מתרגל · 🔴 מתקשה · 🔵 רק התחיל · ●●○ הרמה במשחק'}</Txt>
+          <Txt size={14} font="uiMed" color={pal.soft}>{'🟢 מצליח · 🟡 מתרגל · 🔴 מתקשה · 🔵 רק התחיל · ●●○ הרמה במשחק · 💡 תשובה עם רמז נחשבת כלא הצלחה'}</Txt>
         </View>
       </ScrollView>
     </Screen>

@@ -57,13 +57,14 @@ function checkItem(it: Item, ctx: GenCtx, where: string): void {
   if (it.game === 'memoryMatch') {
     const letters = it.options.filter((o) => o.id.startsWith('L:')).map((o) => o.id.slice(2));
     const pics = it.options.filter((o) => o.id.startsWith('P:')).map((o) => o.id.slice(2));
-    assert.deepEqual([...letters].sort(), [...pics].sort(), `${where}: every letter card needs its picture card`);
+    assert.deepEqual([...letters].sort(), [...pics].sort(), `${where}: every cursive card needs its print card`);
     assert.ok(letters.length >= 3, `${where}: too few pairs`);
     assert.equal(new Set(letters.map((x) => LETTER[x].sound)).size, letters.length, `${where}: two letters share a sound (R-H2)`);
     const cards = it.options.filter((o) => o.id.startsWith('L:'));
     assert.ok(cards.every((o) => o.font === 'cursive' && o.text === LETTER[o.id.slice(2)].base), `${where}: letter cards are in cursive`);
     assert.equal(new Set(cards.map((o) => o.text)).size, cards.length, `${where}: two letter cards look the same in cursive`);
-    assert.equal(new Set(it.options.filter((o) => o.emoji).map((o) => o.emoji)).size, pics.length, `${where}: two pictures look the same`);
+    assert.ok(it.options.filter((o) => o.id.startsWith('P:')).every((o) => o.font === 'read' && o.text === LETTER[o.id.slice(2)].base && !o.emoji), `${where}: the other card is the same letter in print (no picture)`);
+    assert.ok(!it.say?.length && it.options.every((o) => !o.say), `${where}: nothing to hear (no 🔊)`);
   }
   if (it.game === 'missingLetter') {
     const cs = clusters(it.word!.text);

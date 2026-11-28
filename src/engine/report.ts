@@ -40,9 +40,9 @@ export function buildReport(l: Learner, now: number): Report {
    plus the hidden level. Kept deliberately small: no charts, no per-skill tables. */
 
 export type GameStatus = 'none' | 'new' | 'good' | 'ok' | 'hard';
-/** Last `window` answers of a game; first-try answers without a hint count as success. */
+/** Last `window` answers of a game; first-try answers without a hint count as success (a 💡 answer is logged as not ok). */
 export const PARENT = { window: 20, minTries: 4, good: 0.8, ok: 0.6 };
-export interface GameRow { game: GameId; status: GameStatus; level: number; max: number; tries: number; rate: number | null }
+export interface GameRow { game: GameId; status: GameStatus; level: number; max: number; tries: number; rate: number | null; hints: number }
 export interface DayRow { day: string; weekday: number; minutes: number; answers: number; ok: number; stars: number }
 export interface ParentSummary { todayMin: number; week: DayRow[]; weekMin: number; weekStars: number; weekRate: number | null; games: GameRow[] }
 
@@ -70,7 +70,8 @@ export function parentSummary(l: Learner, playMs: Record<string, number> | undef
   const answers = week.reduce((n, d) => n + d.answers, 0);
   const games = MAP_ORDER.filter((g) => GAME[g]).map((game) => {
     const atts = l.recent.filter((a) => a.game === game);
-    return { game, ...gameStatus(atts), level: gameLevel(l, game), max: maxLevel(game), tries: atts.length };
+    // hints: answers in the recent window where the 💡 was used (they count as not right)
+    return { game, ...gameStatus(atts), level: gameLevel(l, game), max: maxLevel(game), tries: atts.length, hints: atts.slice(-PARENT.window).filter((a) => a.hint).length };
   });
   return {
     todayMin: week[6].minutes, week, weekMin: week.reduce((n, d) => n + d.minutes, 0),

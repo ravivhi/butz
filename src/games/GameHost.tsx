@@ -1,8 +1,10 @@
 /* GameHost (SPEC §8.1-§8.2): runs planned activities — mission card, show-me, items with help levels, feedback, stars.
    Silent by default (v1.1): nothing is spoken unless the child taps 🔊 / 💡 or a speaking tile. Feedback is sound
    effects and animation. The parent setting "autoSpeak" restores read-aloud stimuli, praise and stories.
-   v1.3: instructions are written (on the mission card and above the game), games with a letter picker start with it,
-   and every scored answer moves the game's hidden level (adjustLevel). */
+   v1.3: instructions are written above the game, games with a letter picker start with it,
+   and every scored answer moves the game's hidden level (adjustLevel).
+   Owner, 28 Nov 2026: no instructions card - a game starts at once (only the letter picker opens first); using the 💡
+   hint makes that answer count as not right and the whole game gives no stars. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { GAME, GOLDEN_GAMES, type GameId } from '../engine/curriculum';
@@ -87,8 +89,9 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
   const [cheer, setCheer] = useState(0);
   const [earned, setEarned] = useState(0);
   const [wonGolden, setWonGolden] = useState(false);
+  const [usedHint, setUsedHint] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
-  const st = useRef({ wrongs: 0, first: undefined as string | undefined, t0: 0, log: [] as Attempt[], credit: [] as number[], mastered: 0, struggle: 0, total: 0, golden: 0, recentMiss: [] as boolean[], early: false, locked: false, token: 0 });
+  const st = useRef({ hinted: false, itemHint: false, wrongs: 0, first: undefined as string | undefined, t0: 0, log: [] as Attempt[], credit: [] as number[], mastered: 0, struggle: 0, total: 0, golden: 0, recentMiss: [] as boolean[], early: false, locked: false, token: 0 });
   const rng = useMemo(() => makeRng(), []);
   const spec = plan[ai];
   const item = items[ii];
@@ -113,13 +116,15 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     const last = spec.pick ? (profile.learner.picks?.[spec.game] ?? []).filter((id) => LETTER[id]) : [];
     setPicks(last);
     const its = flatten(generate(last.length ? { ...spec, letters: last } : spec, ctxFor(spec)));
-    Object.assign(st.current, { log: [], credit: [], mastered: 0, struggle: 0 });
+    Object.assign(st.current, { log: [], credit: [], mastered: 0, struggle: 0, hinted: false });
     setEasy(false);
     if (!its.length) { advanceActivity(); return; }
     setItems(its);
     setIi(0);
-    setPhase('mission');
+    // no instructions card (owner, 28 Nov 2026): the game starts at once; only games with a letter picker open on it
+    setPhase(spec.pick ? 'mission' : its[0]?.demo ? 'demo' : 'play');
     setMood('talk');
+    stopSpeech();
     st.current.token++;
   }, [ai]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -148,7 +153,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
 
   useEffect(() => {
     if (phase !== 'play' || !item) return;
-    Object.assign(st.current, { wrongs: 0, first: undefined, t0: Date.now(), locked: false });
+    Object.assign(st.current, { wrongs: 0, first: undefined, t0: Date.now(), locked: false, itemHint: false });
     setHelp(0);
     setHighlight(null);
     setMood('happy');
@@ -161,7 +166,10 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
      flips are not mistakes), which moves the game's hidden level */
   const log = (it: HostItem, ok: boolean, h: 0 | 1 | 2, raw: 0 | 1 | 2 = h) => {
     if (it.unscored) return;
-    const a: Attempt = { t: Date.now(), skill: it.skill, game: it.game, item: it.id, ok, help: h, first: st.current.first, ms: Date.now() - st.current.t0, review: spec?.mode === 'review' };
+    // the 💡 hint counts as not right: for the learner, the stars and the parents area
+    const hint = st.current.itemHint;
+    if (hint) { ok = false; h = 2; }
+    const a: Attempt = { t: Date.now(), skill: it.skill, game: it.game, item: it.id, ok, help: h, first: st.current.first, ms: Date.now() - st.current.t0, review: spec?.mode === 'review', ...(hint ? { hint: true } : {}) };
     st.current.log.push(a);
     st.current.credit.push(itemCredit(it.answer !== undefined, h));
     const lv = { moved: 0 };
@@ -226,6 +234,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
 
   const onHint = () => {
     if (!item || item.unscored) return;
+    st.current.itemHint = st.current.hinted = true;   // no stars for this game
     const level = Math.min(2, help + 1) as 1 | 2;
     setHelp(level);
     const lines = level === 1 ? (item.hint ?? item.say ?? []) : [g(MODEL, gender), ...(item.reveal ?? item.hint ?? [])];
@@ -245,8 +254,9 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
       success: credit.length ? credit.reduce((x, c) => x + c, 0) / credit.length : 0,
       review: spec.mode === 'review', mastered: st.current.mastered, story: GOLDEN_GAMES.has(spec.game),
     };
-    const stars = activityStars(outcome);
-    const golden = goldenPrize(outcome);
+    const hinted = st.current.hinted;
+    const stars = hinted ? 0 : activityStars(outcome);
+    const golden = !hinted && goldenPrize(outcome);
     updateProfile((p) => {
       if (spec.mode === 'review') closeReview(p.learner, spec.skill, scored, Date.now());
       p.wallet.stars += stars;
@@ -258,12 +268,13 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     st.current.early = fatigue;
     setEarned(stars);
     setWonGolden(golden);
+    setUsedHint(hinted);
     setPhase('done');
     setMood(stars ? 'cheer' : 'happy');
     if (stars) { setBurst((b) => b + 1); sfx('star'); }
     const my = ++st.current.token;
     const after = () => { if (my === st.current.token) setTimeout(() => my === st.current.token && advanceActivity(), auto ? 900 : 1800); };
-    if (auto) say([stars ? say1(DONE) : g(SAY.noPrize, gender)], { rate: RATE.talk }).then(after);
+    if (auto) say([stars ? say1(DONE) : g(hinted ? SAY.hintNoStars : SAY.noPrize, gender)], { rate: RATE.talk }).then(after);
     else after();
   };
 
@@ -358,7 +369,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: s(16) }} testID="activity-done">
             <Butz size={Math.min(s(170), short * 0.36)} mood={earned ? 'cheer' : 'happy'} />
             {earned ? <Txt size={46} font="uiHeavy">{`+${earned} ⭐${wonGolden ? ' 🏆' : ''}`}</Txt>
-              : <View testID="no-prize" style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={24} font="read">{g(SAY.noPrize, gender)}</Txt></View>}
+              : <View testID={usedHint ? 'hint-no-stars' : 'no-prize'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={24} font="read">{g(usedHint ? SAY.hintNoStars : SAY.noPrize, gender)}</Txt></View>}
             <Big label="מַמְשִׁיכִים" emoji="➡️" color={pal.green} onPress={() => { st.current.token++; stopSpeech(); advanceActivity(); }} testID="next-activity" />
           </View>
         ) : null}

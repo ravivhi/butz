@@ -12,6 +12,7 @@ export interface Attempt {
   ms: number;
   fresh?: boolean;  // item never answered correctly before (set by record)
   review?: boolean;
+  hint?: boolean;   // the 💡 hint was used on this item: logged as not right (owner, 28 Nov 2026)
 }
 
 export type Status = 'introduced' | 'practising' | 'mastered';

@@ -210,13 +210,10 @@ test('instructions are written, nothing is spoken unless the child taps 🔊 / �
   await expect.poll(async () => (await spoken(page)).slice(before).join(' ')).toContain(N('בּוּטְס!'));
   expect(help).not.toContain(N('בּוּץ'));
   await freePlay(page, 'syllableHop');
-  // the game's instructions are on the mission card, in the girl's form, and are not read aloud
-  await expect(page.getByTestId('mission-text')).toContainText(N('הוֹסִיפִי'));
-  await expect(page.getByTestId('help-mission')).toHaveCount(0);
-  await page.waitForTimeout(800);
-  expect(await spoken(page)).toEqual([]);
-  await tap(page, 'go');
+  // no instructions card: the game starts at once; its instruction is the line above it, in the girl's form, not read aloud
   await expect(page.getByTestId('instruction')).toContainText(N('הוֹסִיפִי'));
+  await expect(page.getByTestId('mission')).toHaveCount(0);
+  await expect(page.getByTestId('go')).toHaveCount(0);
   await page.waitForTimeout(1000);
   expect(await spoken(page), 'the stimulus waits for 🔊').toEqual([]);
   await tap(page, 'replay');
@@ -245,7 +242,6 @@ test('beginner boy: a letter game on the map starts with a demonstration of the 
   expect(Object.keys((await state(page)).profiles[0].learner.seen).length).toBeGreaterThan(0);
   // the show-me is written, and speaks when the child taps 🔊
   await freePlay(page, 'wordBakery');
-  await tap(page, 'go');
   await expect(page.getByTestId('demo')).toBeVisible();
   await tap(page, 'demo-again');
   await expect.poll(async () => (await spoken(page)).length).toBeGreaterThan(0);
@@ -330,7 +326,6 @@ test('stories: the whole story is one page of text, every question can go back t
   const errors = trackErrors(page);
   await firstRun(page, 'שירה');
   await freePlay(page, 'storyDetective', 8);
-  await tap(page, 'go');
   await expect(page.getByTestId('story-scroll')).toBeVisible();
   await expect.poll(() => page.locator('[data-testid^="sent-"]').count()).toBeGreaterThanOrEqual(30);
   await tap(page, 'story-done');
@@ -367,7 +362,6 @@ test('stories: the whole story is one page of text, every question can go back t
   expect((await state(page)).profiles[0].wallet.golden).toBe(0);
   // the child reads the story alone: nothing reads it aloud; level 3 stories have 10-12 sentences
   await freePlay(page, 'storyPuzzle', 3);
-  await tap(page, 'go');
   await expect(page.getByTestId('sent-9')).toBeAttached();
   expect(await page.locator('[data-testid^="sent-"]').count()).toBeLessThan(13);
   await expect(page.getByTestId('story-listen')).toHaveCount(0);
@@ -382,7 +376,6 @@ test('hidden levels: a hard Missing Letter has three boxes, success keeps it har
   const errors = trackErrors(page);
   await firstRun(page, 'אור');
   await freePlay(page, 'missingLetter', 5);
-  await tap(page, 'go');
   const s = await snap(page);
   expect(s.item!.gaps!.length).toBe(3);
   await expect(page.getByTestId('gap-2')).toBeVisible();
@@ -434,7 +427,8 @@ test('shop: notebooks follow the gender, cost 5 stars at first, and too few star
   await expect(page.getByTestId('buy-princess')).toBeVisible();
   await expect(page.getByTestId('buy-sports')).toHaveCount(0);
   await expect(page.getByTestId('buy-magic')).toHaveCount(0);
-  await expect(page.getByTestId('buy-envelope')).toContainText('5 ⭐');
+  // no surprise envelope in the shop: stickers come only through the notebooks
+  await expect(page.getByTestId('buy-envelope')).toHaveCount(0);
   await expect(page.getByTestId('buy-princess')).toContainText('5 ⭐');
   await tap(page, 'buy-princess');
   await page.waitForTimeout(500);
@@ -448,6 +442,50 @@ test('shop: notebooks follow the gender, cost 5 stars at first, and too few star
   expect(w.stars).toBe(7);
   await page.evaluate(() => (window as any).__butz.go({ name: 'shop' }));
   await expect(page.getByTestId('buy-sea')).toContainText('10 ⭐');
+  expect(errors).toEqual([]);
+});
+
+test('memory: a letter in print pairs with the same letter in cursive; nothing to hear', async ({ page }) => {
+  const errors = trackErrors(page);
+  await firstRun(page, 'מיה');
+  await freePlay(page, 'memoryMatch');
+  await expect(page.getByTestId('mission')).toHaveCount(0);
+  const it = await page.evaluate(() => (window as any).__butzGame.item);
+  const L = it.options.filter((o: any) => o.id.startsWith('L:')), P = it.options.filter((o: any) => o.id.startsWith('P:'));
+  expect(L.length).toBeGreaterThanOrEqual(3);
+  expect(L.every((o: any) => o.font === 'cursive')).toBeTruthy();
+  expect(P.every((o: any) => o.font === 'read' && !o.emoji)).toBeTruthy();
+  expect(L.map((o: any) => o.text).sort()).toEqual(P.map((o: any) => o.text).sort());
+  await expect(page.getByTestId('replay')).toHaveCount(0);
+  await expect(page.getByTestId('hint')).toBeVisible();
+  await playUntil(page, 'session-end');
+  expect(await spoken(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('the 💡 hint: no stars for that game, and the parents area counts it as not right', async ({ page }) => {
+  const errors = trackErrors(page);
+  await firstRun(page, 'טל');
+  const before = await stars(page);
+  await freePlay(page, 'missingLetter', 1);
+  await expect(page.getByTestId('hint')).toBeVisible();
+  await tap(page, 'hint');
+  await playUntil(page, 'activity-done');
+  await expect(page.getByTestId('hint-no-stars')).toBeVisible();
+  await expect(page.getByTestId('hint-no-stars')).toContainText(N('רֶמֶז'));
+  expect(await stars(page)).toBe(before);
+  const hinted = (await state(page)).profiles[0].learner.recent.filter((a: any) => a.game === 'missingLetter' && a.hint);
+  expect(hinted.length, 'one answer with the hint').toBe(1);
+  expect(hinted[0].ok, 'the hinted answer is logged as not right').toBe(false);
+  await playUntil(page, 'session-end');
+  // the same game without the hint pays as usual
+  await freePlay(page, 'missingLetter', 1);
+  await playUntil(page, 'activity-done');
+  await expect(page.getByTestId('hint-no-stars')).toHaveCount(0);
+  expect(await stars(page)).toBeGreaterThan(before);
+  // the parents area shows the hints
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  await expect(page.getByTestId('hints-missingLetter')).toContainText('💡 1');
   expect(errors).toEqual([]);
 });
 

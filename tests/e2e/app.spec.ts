@@ -428,8 +428,9 @@ test('parents area: ⚙️ → a multiplication question → time, week, a colou
 test('notebooks: locked ones follow the gender, are bought by tapping them, cost 5 stars at first; too few stars does nothing', async ({ page }) => {
   const errors = trackErrors(page);
   await firstRun(page, 'גל');
+  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 3; (window as any).__butz.go({ name: 'home' }); });
+  await expect(page.getByTestId('nav-notebooks')).toBeVisible();
   await expect(page.getByTestId('nav-shop')).toHaveCount(0); // no shop button on Home
-  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 3; });
   await tap(page, 'nav-notebooks');
   await expect(page.getByTestId('nb-princess')).toBeVisible();
   await expect(page.getByTestId('nb-sports')).toHaveCount(0);

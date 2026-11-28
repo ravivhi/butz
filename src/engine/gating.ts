@@ -35,8 +35,16 @@ export function wordsFor(skill: string, known: Known): Word[] {
 
 /** Share of a story's word tokens the child can decode. */
 export function storyCoverage(s: Story, known: Known): number {
-  const ok = s.words.filter((w) => canRead(analyzeWord(w).units, known)).length;
-  return s.words.length ? ok / s.words.length : 0;
+  const units = storyUnits(s);
+  const ok = units.filter((u) => canRead(u, known)).length;
+  return units.length ? ok / units.length : 0;
+}
+/** Each token's units, parsed once per story (parsing every token on every call made a beginner's story game take seconds). */
+const UNITS = new WeakMap<Story, string[][]>();
+function storyUnits(s: Story): string[][] {
+  let u = UNITS.get(s);
+  if (!u) { u = s.words.map((w) => analyzeWord(w).units); UNITS.set(s, u); }
+  return u;
 }
 export const readStoriesFor = (known: Known): Story[] => STORIES.filter((s) => storyCoverage(s, known) >= 0.9);
 

@@ -19,7 +19,7 @@ acceptance criteria. This file is the practical guide: commands, layout, rules, 
 | Run on a phone/tablet | `npx expo start` → scan the QR code with **Expo Go** (same Wi-Fi). Corporate network/VPN: `npx expo start --tunnel` |
 | Run in a browser | `npx expo start --web` (Edge has the best Hebrew voice) |
 | All fast checks | `npm run check` = content validation + engine unit tests + type check |
-| Engine unit tests | `npm test` (Node's built-in runner, native TypeScript, ~1 s) |
+| Engine unit tests | `npm test` (Node's built-in runner, native TypeScript, ~15 s) |
 | Content rules + spine report | `npm run validate` |
 | End-to-end (web, Edge) | `npm run e2e` (builds `dist/`, serves it on :8099, Playwright with a fake speech engine). **Runs on GitHub after every push (`.github/workflows/e2e.yml`); never run it locally (too slow, owner 28 Nov 2026)** — locally use `npm run check` |
 | Screenshots for review / the store | `npm run build:web`, `node scripts/serve.mjs dist 8099`, then `node scripts/shots.mjs` → `test-results/shots/` |

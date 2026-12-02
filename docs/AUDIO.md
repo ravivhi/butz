@@ -7,7 +7,7 @@ and Butz's lines. **Device voices guess**: on short pointed strings they often i
 1. **Now, without anything to install:** TTS-safe spellings for the risky syllables (SPEC §3.3) and the best Hebrew voice
    on the device. This is better, but still a device voice.
 2. **The real fix: a recorded clip for every line,** generated once with Microsoft's official Azure AI Speech neural
-   Hebrew voice (`he-IL-AvriNeural`, or `he-IL-HilaNeural`). The app then plays these clips and never guesses. Neural
+   Hebrew voice (`he-IL-HilaNeural`: Butz has a woman's voice). The app then plays these clips and never guesses. Neural
    Azure voices read pointed Hebrew correctly. The clips ship inside the app (offline, no account for the child).
 
 The app never uses unofficial speech services (for example the Edge "read aloud" endpoint); only the official, keyed
@@ -33,7 +33,7 @@ Azure API.
    ```powershell
    npm run audio            # all lines; safe to stop and rerun, finished files are kept
    npm run audio -- --dry   # only count the lines and characters
-   npm run audio -- --limit 50 --voice he-IL-HilaNeural   # try a few lines with the female voice first
+   npm run audio -- --limit 50   # try a few lines first
    ```
    The free tier allows about 20 requests a minute, so the first full run takes **1.5-2.5 hours** (the script waits and
    retries by itself). A paid S0 tier finishes in minutes and costs about $1 for the whole app.

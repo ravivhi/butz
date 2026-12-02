@@ -2,7 +2,8 @@
 
 Hebrew reading app for children 5-8 (Expo / React Native, TypeScript). A child uses it alone: one big **Continue**
 button runs an adaptive session, the app stays quiet until the child taps 👂 (instructions) or 🔊 (the sound/word), every
-world is open on the map, a Writing Workshop teaches letter shapes, and animated stickers (from 5 ⭐) make it fun.
+world is open on the map, a Writing Workshop teaches letter shapes, and pets make it fun (חַיּוֹת הַמַּחְמָד: stars buy their food
+and toys, and a game won without a mistake gives a point 🏆 that opens new eggs).
 
 > **The mascot's name is בּוּץ with SHURUK ("Butz"), never בּוֹץ with holam ("botz" = mud).** Always write it pointed.
 > Speech goes through `speakable()` in `phrases.ts`, which turns every בּוּץ into `BUTZ_SAY` so TTS says
@@ -66,7 +67,8 @@ App.tsx                 fonts, store hydration, router (simple stack in the stor
 src/engine/             PURE TypeScript, no React/RN — all teaching logic, unit-tested with `node --test`
   hebrew.ts             Unicode → letter clusters → units (SPEC §3.1), sound classes, speakable forms, nikud lint
   content/              words.ts (340 picture words), texts.ts (55 sight words, 72 sentences), stories.ts (14 listening
-                        + 12 reading stories), stickers.ts (16 notebooks × 30, by gender)
+                        + 12 reading stories), stickers.ts (16 notebooks × 30, by gender), pets.ts (13 pets: name, food,
+                        toy, colour, moves; every line of the pets area)
   phrases.ts            mascot name (BUTZ, BUTZ_SAY) and every gendered child-facing line ([boy, girl])
   curriculum.ts         skills, worlds, GAMES registry (name, icon, mechanic, skills, mission [boy, girl]), DEFAULT_SPINE
   gating.ts             what the child can read (R-H1) and which skills are practiceable
@@ -77,14 +79,17 @@ src/engine/             PURE TypeScript, no React/RN — all teaching logic, uni
   strokes.ts            letter stroke paths for the Writing Workshop + checkpoint sampler
   spoken.ts             allSpokenTexts(): every line the app can say (input of scripts/make-audio.ts)
   economy.ts report.ts  stars/envelope + notebook prices (from 5 ⭐); report model (unused since the grown-ups area was removed)
+  pets.ts               points (`noMistakes`), eggs opened by the high score (`EGG_POINTS`), paying on the tap (`pay`), growth (`GROW`)
   validate.ts           content invariants + nikud lint + emoji ≤ Unicode 13 (used by tests and npm run validate)
 src/state/store.ts      profiles (local AsyncStorage key 'butz:v1', gender per child), settings (fixed to DEFAULT_SETTINGS: no grown-ups area), navigation
 src/services/           speech.ts (clips first, else expo-speech), clips.ts (+ generated clips.generated.ts), sfx.ts, backButton.ts
-src/ui/                 theme.ts, kit.tsx (Big, Tile, TopBar, HelpButton 👂, ListenButton 🔊, Pop…), Butz.tsx, LiveSticker.tsx
+src/ui/                 theme.ts, kit.tsx (Big, Tile, TopBar, HelpButton 👂, ListenButton 🔊, Pop…), Butz.tsx, LiveSticker.tsx,
+                        PetStage.tsx (a pet alive: idle, taps, food, toy and growing motions; eggs that crack), petArt.ts
 src/games/              GameHost.tsx (silent by default, help levels, visual feedback, stars) + mechanics.tsx
 src/screens/            Home (+Setup: gender → name/friend), Play (+SessionEnd, Placement), Map (+World),
-                        Stickers (Notebooks, Notebook, Shop)
-assets/                 icons + splash (make-icons.mjs), sfx (make-sfx.mjs), audio/ (make-audio.ts)
+                        Stickers (Notebooks, Notebook: not reachable since the pets replaced them), Pets (collection;
+                        a pet's page: hatching, feeding, playing, growing)
+assets/                 icons + splash (make-icons.mjs), sfx (make-sfx.mjs), audio/ (make-audio.ts), pets/ (cut-pets.py)
 store/                  Google Play icon and feature graphic
 public/                 copied into the web build: index.html (page template), manifest.json, icons/, privacy.html
 android-twa/            the Android app: Bubblewrap Trusted Web Activity for ravivh.com/butz (see Publishing)
@@ -108,7 +113,7 @@ tests/e2e/app.spec.ts   Playwright flows; scripts/serve.mjs serves dist/
 9. **R-N7** Anything said *to* the child is gendered: add `[boy, girl]` to `phrases.ts` (or `mission` in `curriculum.ts`).
 10. Engine files import each other **with `.ts` extensions** (Node runs them natively); UI files import the engine without.
 11. Child screens: tap-only (no drag, except the Writing Workshop board); no timers, lives, leaderboards or lost rewards.
-    Stickers are reachable (first envelope 5 ⭐, SPEC §10.1). Every game is open from the map (`openPlaySpec`).
+    The pets are reachable at once (the first egg is open from the start). Every game is open from the map (`openPlaySpec`).
 12. Emoji must exist in Unicode 13 (older tablets); `npm run validate` rejects newer ones.
 
 ## How to…
@@ -123,13 +128,17 @@ tests/e2e/app.spec.ts   Playwright flows; scripts/serve.mjs serves dist/
   `mechanics.tsx` (or reuse one), extend `gamesUsable` in `planner.ts` if it has content limits, then add to the e2e
   answer helper. The engine test `generators respect the content rules` exercises every game automatically.
 - **Add a sticker notebook:** `stickers.ts` (exactly 30 emoji, `gender: 'all' | 'boy' | 'girl'`, at most one starter per gender).
+- **Pets' art:** `assets/pets/{egg,pet,food,toy}-<id>.png` are cut from the design board `docs/pets/board.png` by
+  `scripts/cut-pets.py` (rembg; set-up in its header), then `src/ui/petArt.ts` lists them with their pixel sizes.
+  A new pet = a row in `content/pets.ts` (pointed name, food, toy; `taps`, `toyMove`) + its four pictures + `EGG_POINTS`.
 - **Add a recording:** generated clips come from `npm run audio` (docs/AUDIO.md). A hand recording: put
   `assets/audio/manual/<name>.mp3` and register `[nfc('<exact spoken text>')]: require(...)` in `MANUAL` in
   `src/services/clips.ts`; it wins over the generated clip everywhere that text is spoken.
 - **Add a letter shape:** `STROKES` in `src/engine/strokes.ts` (300×300 board, guide lines y=43 / y=257, M/L/Q paths in
   writing order); the engine test checks every letter has 1-3 strokes inside the board.
 - **Tune learning / rewards:** thresholds in `MASTERY` (`learner.ts`, incl. `stallAttempts`), option counts in
-  `optionCount` (`generators.ts`), `STARS` / `PRICES` / `envelopePrice` / `notebookPrice` in `economy.ts`, letter/vowel
+  `optionCount` (`generators.ts`), `STARS` / `PRICES` / `envelopePrice` / `notebookPrice` in `economy.ts`, `EGG_POINTS` /
+  `GROW` / `PET_PRICES` in `pets.ts`, letter/vowel
   order in `DEFAULT_SPINE`.
 
 ## Test hooks (web only)
@@ -154,12 +163,15 @@ tests/e2e/app.spec.ts   Playwright flows; scripts/serve.mjs serves dist/
 | Parents area v2 (owner, 27 Nov 2026): ⚙️ top-left on Home → multiplication gate (6–9 × 6–9) → today's minutes, the week, per game 🟢🟡🔴 + level dots, "צפה בדוגמה" (example at the current level, nothing recorded) | done (`src/screens/Parent.tsx`, `parentSummary` in `src/engine/report.ts`, play time in `src/services/playTime.ts` → `Profile.playMs`) |
 | Owner changes, 28 Nov 2026 | no instructions card (games start at once; the letter picker stays); 🃏 memory pairs a print letter with the same letter in cursive (no pictures, no 🔊); the 💡 hint = that answer is logged as not right (`Attempt.hint`) and the game gives no stars (`SAY.hintNoStars`), the parents area shows 💡 per game; no surprise envelope in the shop (stickers only through the notebooks) | done |
 | Owner changes, 28 Nov 2026 (2) | the letter-picker screen (🎈 balloons, ✍️ writing) has no instructions card and its start button **לַמִּשְׂחָק!** is pinned below the scrolling letters (always on screen); no shop: Home has only מַחְבָּרוֹת, and a locked notebook shows its price and is bought by tapping it | done |
-| Sounds | only game feedback (right/wrong, pop, hop, match, stroke done, stars/win) and gifts/stickers (envelope, sticker, notebook); **no sound on button taps** (owner, 27 Nov 2026) |
+| Sounds | only game feedback (right/wrong, pop, hop, match, stroke done, stars/win) and gifts/stickers (envelope, sticker, notebook); **no sound on button taps** (owner, 27 Nov 2026); **the pets area is silent** |
+| Pets (requested 1 Dec 2026), instead of the notebooks on Home | a point 🏆 (the high score on Home, room for 4 digits; it only grows, opening an egg spends nothing) for every game won without a mistake or hint, besides the stars; the high score opens 13 eggs one by one (the first at once, then 10, 30, 60, 100, 150, … 500; only the next locked egg shows its number, the later ones a 🔒 (owner, 2 Dec 2026); "ביצה חדשה!" on Home and at the end of the game); two pages only: the collection and a pet's page, where the egg hatches (no text while it runs) and one tap feeds or plays and pays at once (2 ⭐ a meal, 3 ⭐ a play, every time; the price is always on the button), with no shop page; the pet's own food and toy pictures show what it still needs, and a full row closes (✅) until it grows; food and play grow it baby → young → grown, each with its own look (`scripts/grow-pets.py` warps the board picture: big head and chubby body for the baby, taller with deeper colours for the grown-up; `src/ui/petGrown.ts`), and the strip of looks lets the child see the younger ones again; a grown pet eats and plays no more: each of its three looks (baby, young, grown, chosen in the strip) gets 5 things of its own, picked for that pet and that age (`src/engine/content/outfits.ts`, e.g. the baby dragon's bonnet and cape, the grown penguin's top hat, bow tie and vest; 3 ⭐ a baby's, 4 a young one's, 6 a grown one's, +1 for a cape, wings or body piece; bought once, then off and on for free), all drawn in the pet's colours (`src/ui/Clothes.tsx`, no emoji, the same on every device) and placed by each look's landmarks measured on the pictures (`scripts/grow-pets.py`: the mouth, the paw that holds, the outline): hats sit down on the head, the pacifier on the mouth, a held thing has its grip in the paw (that bit of the picture is drawn again over it, so the paw closes round it; a balloon or kite sways), shirts are masked by the look's outline (`assets/pets/sil-*`), a swim ring or a skirt goes round the pet (its far half behind it), and things float down into place (owner, 2 Dec 2026); Home: an open cardboard pets carton with all the child's pets as babies (even grown ones), wearing the baby things that are on (put on and off on the pet's page), where a tap tickles one and it laughs its own way; Butz stands behind the carton's right end looking over the babies, and a tap on him says one of 17 baby lines (BUTZ_BABIES in src/engine/phrases.ts, never the same twice in a row) with its own funny move (MOVES in src/ui/Butz.tsx), and about half of them end with his name called slowly (BUTZ_CALLS; TTS can't stretch a spelling, so the slowness does it; without pets the old explanation taps stay) (owner, 2 Dec 2026); the pets buttons (Home, end of a game) show the next egg; livelier motion (floor shadow, idle tilts and sparkles, three bites with crumbs, a growing flash with a star burst and confetti, clothes dropping on); few words, no hunger or sadness; on Home the game and pets buttons are one size (same width; the game button takes the pets button's height, whose name may need two lines); art cut from the design board in `docs/pets/`; story games no longer give a golden envelope | done |
+| Owner changes, 1 Dec 2026 | games list order 🎈 balloons, ✍️ writing, 🃏 pairs, ❓ missing letter, 🧁 bakery, 🐸 syllable hop, 🕵️ detective, 🧩 puzzle (`MAP_ORDER`); Home: the pets button right under the game button; no example name in setup; too few stars shows only "חֲסֵרִים כּוֹכָבִים" and 🎮; syllable hop: with the right count each stone shows its syllable as the frog lands, and the word stays a moment before the next one | done |
 | Phone back button (Android, TWA, browser) | done (`src/services/backButton.ts`) |
 | App icons, splash, Play store graphics, Android package id | done |
 | Installable offline web app (manifest, service worker) + Android TWA (`android-twa/`, signed with the upload key) | done |
 | E2E: first run (silent session), on-demand speech, beginner path, every game from the map for a beginner, writing with a finger, parents area (gate, summary, example), shop, back button (tablet + phone) | done |
-| Neural audio: pipeline + inventory ready (`npm run audio`, ≈ 2,800 lines); **clips not generated yet** (needs the owner's Azure Speech key) | waiting for key |
+| Neural audio: pipeline + inventory ready (`npm run audio`, ≈ 2,800 lines, voice `he-IL-HilaNeural`); **clips not generated yet** (needs the owner's Azure Speech key) | waiting for key |
+| Butz has a woman's voice (owner, 2 Dec 2026) | device TTS picks a female Hebrew voice first (Hila on Edge/Windows, Carmit on Apple; by name, `speech.ts`), a male one only if there is no other; clips default to `he-IL-HilaNeural` |
 | v1 games: soundTwins, firstSoundMarket, nikudSorter, missingSound, shvaSubmarine, ahvyDetectives, longWordMaze, storyRehearsal, whatNext, drawWhatYouRead; parent voice recording | not started |
 | Teacher spot-check of the stories | recommended before a public release |
 | Privacy policy page (needed by Google Play for a kids app) | done: https://ravivh.com/butz/privacy.html |

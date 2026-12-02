@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { dayKey, newLearner, type Learner } from '../engine/learner';
 import { newWallet, type Wallet } from '../engine/economy';
+import { newPets, type PetsState } from '../engine/pets';
 import { NOTEBOOK } from '../engine/content/stickers';
 import type { Gender } from '../engine/phrases';
 import { DEFAULT_SPINE } from '../engine/curriculum';
@@ -40,6 +41,8 @@ export interface Profile {
   sessions: SessionLog[];
   /** Time in the app per day (dayKey → ms), for the parents area. Only while the child is active (src/services/playTime.ts). */
   playMs?: Record<string, number>;
+  /** Pets: points (a game won without a mistake), eggs, food, toys and growth (src/engine/pets.ts). */
+  pets: PetsState;
 }
 
 export type Route =
@@ -52,7 +55,9 @@ export type Route =
   | { name: 'notebook'; id: string; open?: boolean }
   | { name: 'gate' }
   | { name: 'parent' }
-  | { name: 'preview'; game: string };
+  | { name: 'preview'; game: string }
+  | { name: 'pets' }
+  | { name: 'pet'; id: string };
 
 interface State { profiles: Profile[]; currentId: string | null; hydrated: boolean; stack: Route[] }
 
@@ -105,6 +110,7 @@ function migrate(p: Profile): Profile {
     spine: p.spine?.length ? p.spine : DEFAULT_SPINE,
     learner: { ...p.learner, seen: p.learner.seen ?? {} },
     playMs: p.playMs ?? {},
+    pets: p.pets ?? newPets(),
   };
 }
 
@@ -153,7 +159,7 @@ export function createProfile(name: string, avatar: string, gender: Gender, scho
   const p: Profile = {
     id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36),
     name: name.replace(/[<>]/g, '').trim().slice(0, 24), avatar, gender, createdAt: Date.now(),
-    learner: newLearner(), wallet: newWallet(gender), settings: { ...DEFAULT_SETTINGS }, school, spine: DEFAULT_SPINE, audioBad: [], sessions: [],
+    learner: newLearner(), wallet: newWallet(gender), settings: { ...DEFAULT_SETTINGS }, school, spine: DEFAULT_SPINE, audioBad: [], sessions: [], pets: newPets(),
   };
   state.profiles.push(p);
   state.currentId = p.id;

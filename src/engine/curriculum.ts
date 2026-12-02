@@ -68,8 +68,8 @@ export const GAMES: GameDef[] = [
 ];
 export const GAME: Record<string, GameDef> = Object.fromEntries(GAMES.map((g) => [g.id, g]));
 
-/** The map, in learning order: syllables, letters and their sounds, print and cursive, writing, words, then stories. */
-export const MAP_ORDER: GameId[] = ['syllableHop', 'memoryMatch', 'balloonPop', 'letterTrace', 'missingLetter', 'wordBakery', 'storyDetective', 'storyPuzzle'];
+/** The games list, in the owner's order (1 Dec 2026): letters, words, syllables, then stories. */
+export const MAP_ORDER: GameId[] = ['balloonPop', 'letterTrace', 'memoryMatch', 'missingLetter', 'wordBakery', 'syllableHop', 'storyDetective', 'storyPuzzle'];
 /** The best games (reading whole stories): golden on the map, more stars and a golden envelope for a story understood. */
 export const GOLDEN_GAMES = new Set<GameId>(['storyDetective', 'storyPuzzle']);
 

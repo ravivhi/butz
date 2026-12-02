@@ -17,13 +17,39 @@ const NAME = new RegExp(`(^|[^\u0591-\u05C7\u05D0-\u05EA])${BUTZ}(?=$|[^\u0591-\
 export const speakable = (text: string): string => text.normalize('NFC').replace(NAME, `$1${BUTZ_SAY}`);
 
 /** Funny things Butz says when tapped on Home (instead of the instructions, at random), each with its own move. */
-export type Trick = 'spin' | 'shake' | 'fly';
+export type Trick =
+  | 'spin' | 'shake' | 'fly' | 'peek' | 'sway' | 'stomp' | 'grab' | 'puff' | 'tiny' | 'flap' | 'melt' | 'jump' | 'faint' | 'dreamy' | 'reach'
+  | 'look' | 'hug';
 export const BUTZ_FUN: { text: string; rate?: number; trick: Trick }[] = [
   { text: nfc('אֲנִי בּוּץ!'), trick: 'spin' },
   { text: nfc('בּוּץ!'), trick: 'shake' },
   // "בּוּוּוּוּץ!": the name said very slowly (TTS cannot read a stretched spelling), while he flies up
   { text: nfc('בּוּץ!'), rate: 0.3, trick: 'fly' },
 ];
+
+/** What Butz says when tapped next to the carton of baby pets on Home (owner, 2 Dec 2026), at random, each line with its
+    own funny move. */
+export const BUTZ_BABIES: { text: string; trick: Trick }[] = [
+  { text: nfc('יֵשׁ פֹּה בֵּייבִּי!'), trick: 'peek' },
+  { text: nfc('אוֹי, אֵיזֶה חָמוּד!'), trick: 'sway' },
+  { text: nfc('זֶה שֶׁלִּי! שֶׁלִּי!'), trick: 'stomp' },
+  { text: nfc('תְּנוּ לִי גּוּר!'), trick: 'grab' },
+  { text: nfc('אֲנִי מִתְפּוֹצֵץ מֵחֲמִידוּת!'), trick: 'puff' },
+  { text: nfc('כַּמָּה קְטַנְטַנִּים!'), trick: 'tiny' },
+  { text: nfc('בּוֹאוּ אֵלַי, פִּיצְקִים!'), trick: 'flap' },
+  { text: nfc('הַלֵּב שֶׁלִּי נָמֵס!'), trick: 'melt' },
+  { text: nfc('אֲנִי רוֹצֶה אֶחָד!'), trick: 'jump' },
+  { text: nfc('דַּי, אֲנִי נָמֵס!'), trick: 'faint' },
+  { text: nfc('אֵיזֶה פִּיצְפּוּנִים!'), trick: 'shake' },
+  { text: nfc('אֲנִי מְאֹהָב!'), trick: 'dreamy' },
+  { text: nfc('אֶפְשָׁר לְלַטֵּף?!'), trick: 'reach' },
+  { text: nfc('אֲנִי לֹא עוֹמֵד בָּזֶה!'), trick: 'spin' },
+  { text: nfc('מִי הַכִּי מָתוֹק פֹּה?'), trick: 'look' },
+  { text: nfc('בָּא לִי לְחַבֵּק!'), trick: 'hug' },
+  { text: nfc('אֵיזֶה בּוּבּוֹנִים!'), trick: 'fly' },
+];
+/** His name called at the end of every other line ("בּוּץץץץ!"): said very slowly, as TTS cannot read a stretched spelling. */
+export const BUTZ_CALLS: { text: string; rate: number }[] = [{ text: nfc('בּוּץ!'), rate: 0.3 }, { text: nfc('אֲנִי בּוּץ!'), rate: 0.45 }];
 
 export const g = (v: G2, gender: Gender | undefined): string => nfc(typeof v === 'string' ? v : v[gender === 'girl' ? 1 : 0]);
 
@@ -40,8 +66,8 @@ export const DONE: G2[] = ['כָּל הַכָּבוֹד! סִיַּמְנוּ!',
 
 export const SAY = {
   homeHelp: [
-    'שָׁלוֹם! אֲנִי בּוּץ. גַּע בַּכַּפְתּוֹר הַיָּרֹק כְּדֵי לְשַׂחֵק וְלִלְמֹד לִקְרֹא. עַל כָּל מִשְׂחָק תְּקַבֵּל כּוֹכָבִים, וּבַכּוֹכָבִים תּוּכַל לִפְתֹּחַ מַעֲטָפוֹת עִם מַדְבֵּקוֹת!',
-    'שָׁלוֹם! אֲנִי בּוּץ. גְּעִי בַּכַּפְתּוֹר הַיָּרֹק כְּדֵי לְשַׂחֵק וְלִלְמֹד לִקְרֹא. עַל כָּל מִשְׂחָק תְּקַבְּלִי כּוֹכָבִים, וּבַכּוֹכָבִים תּוּכְלִי לִפְתֹּחַ מַעֲטָפוֹת עִם מַדְבֵּקוֹת!',
+    'שָׁלוֹם! אֲנִי בּוּץ. גַּע בַּכַּפְתּוֹר הַיָּרֹק כְּדֵי לְשַׂחֵק וְלִלְמֹד לִקְרֹא. עַל כָּל מִשְׂחָק תְּקַבֵּל כּוֹכָבִים, וְעַל מִשְׂחָק בְּלִי טָעוּת גַּם נְקֻדָּה. בַּכּוֹכָבִים קוֹנִים אֹכֶל וְצַעֲצוּעִים לְחַיּוֹת הַמַּחְמָד, וּבַנְּקֻדּוֹת נִפְתָּחוֹת בֵּיצִים חֲדָשׁוֹת!',
+    'שָׁלוֹם! אֲנִי בּוּץ. גְּעִי בַּכַּפְתּוֹר הַיָּרֹק כְּדֵי לְשַׂחֵק וְלִלְמֹד לִקְרֹא. עַל כָּל מִשְׂחָק תְּקַבְּלִי כּוֹכָבִים, וְעַל מִשְׂחָק בְּלִי טָעוּת גַּם נְקֻדָּה. בַּכּוֹכָבִים קוֹנִים אֹכֶל וְצַעֲצוּעִים לְחַיּוֹת הַמַּחְמָד, וּבַנְּקֻדּוֹת נִפְתָּחוֹת בֵּיצִים חֲדָשׁוֹת!',
   ] as G2,
   notebooksHelp: [
     'כָּאן הַמַּחְבָּרוֹת שֶׁלְּךָ. כְּשֶׁיֵּשׁ לְךָ מַסְפִּיק כּוֹכָבִים, גַּע בַּמַּעֲטָפָה וְקַבֵּל מַדְבֵּקָה חֲדָשָׁה! גַּע בְּמַדְבֵּקָה, וְהִיא תִּקְפֹּץ. מַחְבֶּרֶת עִם מַנְעוּל קוֹנִים בְּכוֹכָבִים: גַּע בָּהּ!',
@@ -60,8 +86,8 @@ export const SAY = {
   sessionEnd: 'אֵיזוֹ הַרְפַּתְקָה! כָּל הַכָּבוֹד!' as G2,
   sessionEndEarly: 'עָבַדְנוּ קָשֶׁה הַיּוֹם! מַגִּיעַ לָנוּ לָנוּחַ.' as G2,
   sessionEndHelp: [
-    'כָּל מִשְׂחָק נוֹתֵן כּוֹכָבִים. כְּשֶׁיֵּשׁ מַסְפִּיק כּוֹכָבִים, אֶפְשָׁר לִפְתֹּחַ מַעֲטָפָה עִם מַדְבֵּקָה. גַּע בְּעוֹד כְּדֵי לְהַמְשִׁיךְ לְשַׂחֵק!',
-    'כָּל מִשְׂחָק נוֹתֵן כּוֹכָבִים. כְּשֶׁיֵּשׁ מַסְפִּיק כּוֹכָבִים, אֶפְשָׁר לִפְתֹּחַ מַעֲטָפָה עִם מַדְבֵּקָה. גְּעִי בְּעוֹד כְּדֵי לְהַמְשִׁיךְ לְשַׂחֵק!',
+    'כָּל מִשְׂחָק נוֹתֵן כּוֹכָבִים, וּמִשְׂחָק בְּלִי טָעוּת נוֹתֵן גַּם נְקֻדָּה. בַּכּוֹכָבִים קוֹנִים אֹכֶל וְצַעֲצוּעִים לְחַיּוֹת הַמַּחְמָד. גַּע בְּעוֹד כְּדֵי לְהַמְשִׁיךְ לְשַׂחֵק!',
+    'כָּל מִשְׂחָק נוֹתֵן כּוֹכָבִים, וּמִשְׂחָק בְּלִי טָעוּת נוֹתֵן גַּם נְקֻדָּה. בַּכּוֹכָבִים קוֹנִים אֹכֶל וְצַעֲצוּעִים לְחַיּוֹת הַמַּחְמָד. גְּעִי בְּעוֹד כְּדֵי לְהַמְשִׁיךְ לְשַׂחֵק!',
   ] as G2,
   newSticker: 'וָואו! מַדְבֵּקָה חֲדָשָׁה!' as G2,
   shinySticker: 'וָואו! מַדְבֵּקָה נוֹצֶצֶת!' as G2,
@@ -84,6 +110,6 @@ export const needMore = (n: number, gender: Gender | undefined): string =>
 
 /** Every phrase in both genders (for the nikud lint). */
 export function allPhrases(): string[] {
-  const all: G2[] = [MODEL, ...PRAISE, ...TRY, ...DONE, ...Object.values(SAY), APP_NAME, BUTZ, ...BUTZ_FUN.map((f) => f.text)];
+  const all: G2[] = [MODEL, ...PRAISE, ...TRY, ...DONE, ...Object.values(SAY), APP_NAME, BUTZ, ...BUTZ_FUN.map((f) => f.text), ...BUTZ_BABIES.map((f) => f.text)];
   return all.flatMap((v) => (typeof v === 'string' ? [nfc(v)] : [nfc(v[0]), nfc(v[1])]));
 }

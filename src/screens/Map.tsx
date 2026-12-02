@@ -1,10 +1,10 @@
-/* Games list (SPEC §5, R-N3; was the adventure map): every game, in learning order, one below the other. Every game is open from the
+/* Games list (SPEC §5, R-N3; was the adventure map): every game, in the owner's order (MAP_ORDER), one below the other. Every game is open from the
    start; a game the child's letters are not enough for borrows the next units of the spine (planner.openPlaySpec).
    The map is the only place to choose a game. Nothing is spoken. */
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { GAME, GOLDEN_GAMES, MAP_ORDER } from '../engine/curriculum';
 import { nfc } from '../engine/hebrew';
-import { back, go, useProfile } from '../state/store';
+import { go, home, useProfile } from '../state/store';
 import { Card, Screen, TopBar, Txt } from '../ui/kit';
 import { ROW, useLayout, usePalette } from '../ui/theme';
 
@@ -14,7 +14,7 @@ export function MapScreen() {
   const { s } = useLayout();
   return (
     <Screen testID="map" bg="#D7F0FF">
-      <TopBar onClose={back} closeEmoji="🏠" stars={p.wallet.stars}><Txt size={26} font="read">{nfc('מִשְׂחָקִים')}</Txt></TopBar>
+      <TopBar onClose={home} closeEmoji="🏠" stars={p.wallet.stars}><Txt size={26} font="read">{nfc('מִשְׂחָקִים')}</Txt></TopBar>
       <ScrollView contentContainerStyle={{ padding: s(16), paddingTop: s(22), gap: s(18), alignItems: 'center' }}>
         {MAP_ORDER.map((id) => {
           const def = GAME[id];

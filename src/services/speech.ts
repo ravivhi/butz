@@ -1,5 +1,5 @@
 /* Hebrew speech (SPEC R-T4, §3.3): recorded clips first (generated neural audio, scripts/make-audio.ts), else device TTS
-   with the best Hebrew voice. */
+   with the best Hebrew voice. Butz has a woman's voice, so female voices come first. */
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
@@ -19,12 +19,19 @@ const listeners = new Set<() => void>();
 export const speechInfo = () => ({ checked, hebrew: !!voiceId, voiceName });
 export const onSpeechInfo = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 
+// Voices carry no gender, so it is read from the known Hebrew voice names (Edge/Windows, Apple).
+const FEMALE = /hila|carmit|female|woman/i, MALE = /avri|asaf|\bmale\b/i, GOOD = /natural|online|neural|premium|enhanced/i;
+const rank = (v: Speech.Voice) => {
+  const id = `${v.name} ${v.identifier}`;
+  return (FEMALE.test(id) ? 4 : MALE.test(id) ? 0 : 2) + (GOOD.test(id) || v.quality === 'Enhanced' ? 1 : 0);
+};
+
 async function pickVoice(): Promise<boolean> {
   try {
     const vs = await Speech.getAvailableVoicesAsync();
     if (!vs.length) return false;
     const he = vs.filter((v) => /^(he|iw)/i.test(v.language));
-    const best = he.find((v) => /natural|online|neural|premium|enhanced/i.test(`${v.name} ${v.identifier}`)) ?? he.find((v) => v.quality === 'Enhanced') ?? he[0];
+    const best = he.reduce<Speech.Voice | undefined>((a, v) => (!a || rank(v) > rank(a) ? v : a), undefined);
     voiceId = best?.identifier;
     voiceName = best?.name ?? '';
     return true;

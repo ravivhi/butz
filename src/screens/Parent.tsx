@@ -11,7 +11,7 @@ import { openPlaySpec } from '../engine/planner';
 import { parentSummary, type GameStatus } from '../engine/report';
 import { gameLevel, maxLevel } from '../engine/learner';
 import { makeRng } from '../engine/rng';
-import { back, go, knownFor, replace, useProfile } from '../state/store';
+import { back, go, home, knownFor, replace, useProfile } from '../state/store';
 import { Big, Card, Screen, TopBar, Txt } from '../ui/kit';
 import { ROW, useLayout, usePalette } from '../ui/theme';
 import { stopSpeech } from '../services/speech';
@@ -49,7 +49,7 @@ export function Gate() {
   const key = s(64);
   return (
     <Screen testID="gate">
-      <TopBar onClose={back} closeEmoji="🏠" />
+      <TopBar onClose={home} closeEmoji="🏠" />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: s(16), padding: s(12) }}>
         <Txt size={26} font="uiHeavy">{'🔒 בקרת הורים'}</Txt>
         <Txt size={18} font="uiMed" color={pal.soft}>{'כדי להיכנס, פתרו את התרגיל'}</Txt>
@@ -110,7 +110,7 @@ export function ParentArea() {
   const barH = s(80);
   return (
     <Screen testID="parent">
-      <TopBar onClose={back} closeEmoji="🏠">
+      <TopBar onClose={home} closeEmoji="🏠">
         <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(8) }}>
           <Text style={{ fontSize: s(26) }}>{p.avatar}</Text>
           <Txt size={22} font="uiHeavy">{`בקרת הורים · ${p.name}`}</Txt>

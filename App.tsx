@@ -19,6 +19,7 @@ import { Placement, Play } from './src/screens/Play';
 import { MapScreen } from './src/screens/Map';
 import { NotebookView, Notebooks } from './src/screens/Stickers';
 import { Gate, ParentArea, Preview } from './src/screens/Parent';
+import { PetScreen, PetsScreen } from './src/screens/Pets';
 import { initPlayTime } from './src/services/playTime';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -40,6 +41,8 @@ function Router() {
     case 'gate': return <Gate />;
     case 'parent': return <ParentArea />;
     case 'preview': return <Preview key={r.game} game={r.game} />;
+    case 'pets': return <PetsScreen />;
+    case 'pet': return <PetScreen key={r.id} id={r.id} />;
   }
 }
 

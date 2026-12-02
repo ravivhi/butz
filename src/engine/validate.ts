@@ -4,6 +4,8 @@ import { LETTER, clusters, lintText, nfc } from './hebrew.ts';
 import { LONG_WORDS, WORDS } from './content/words.ts';
 import { SENTENCES, SIGHT_WORDS, STORIES } from './content/texts.ts';
 import { NOTEBOOKS, STICKERS_PER_NOTEBOOK } from './content/stickers.ts';
+import { PETS, allPetTexts } from './content/pets.ts';
+import { allOutfitEmoji, allOutfitTexts } from './content/outfits.ts';
 import { storySentences } from './content/stories.ts';
 import { SCHEMAS, STORY_LENGTH, makeStory } from './content/storygen.ts';
 import { DEFAULT_SPINE, GAMES, MAP_ORDER, SKILLS, SKILL, STRANDS } from './curriculum.ts';
@@ -25,6 +27,9 @@ export const LINT_OK = new Set([
   'בִּסְפָרִים', 'בִּשְׁבִיל', 'בִּשְׁבִילֵךְ', 'בִּשְׁבִילִי', 'בִּשְׁבִילוֹ', 'בִּגְדֵי', 'בְּבִגְדֵי', 'בִּמְגֵרָה',
   'בִּסְבִיבוֹנִים', 'בִּצְבָעִים', 'בִּמְכוֹנִית', 'לִצְפַרְדְּעִים',
   'אֶתְכֶם', 'מַלְכוּתוֹ', 'לָעַגְבָנִיּוֹת', // lexical: כ / ב stay rafe
+  'פִיפִי', 'פְלַאפִי', // pets' names: initial פ = f (Fifi, Fluffy)
+  'בֵּייבִּי',     // baby (a loanword, written with a double yod)
+  'גֶלִי',        // jelly (ג׳, the geresh is not a letter)
 ].map(nfc));
 
 /** Emoji added after Unicode 13 (2020) show as empty boxes on older tablets. Symbols & Pictographs Extended-A (U+1FA70…)
@@ -148,6 +153,10 @@ export function validateContent(): string[] {
   }
   for (const s of [...SKILLS.filter((x) => !x.id.startsWith('L.')), ...STRANDS]) checkPointed(`label ${s.id}`, s.label, e);
   allPhrases().forEach((p, i) => checkPointed(`phrase ${i}`, p, e));
+  allPetTexts().forEach((t) => checkPointed(`pets "${t}"`, t, e));
+  for (const p of PETS) checkEmoji(`pet ${p.id}`, p.spark.join(''), e);
+  allOutfitTexts().forEach((t) => checkPointed(`clothes "${t}"`, t, e));
+  checkEmoji('clothes', allOutfitEmoji().join(''), e);
   for (const u of DEFAULT_SPINE) if (!SKILL[u]) e.push(`spine: unknown skill ${u}`);
   for (const g of GAMES) for (const p of g.skills) if (!p.endsWith('*') && !SKILL[p]) e.push(`game ${g.id}: unknown skill ${p}`);
   if (MAP_ORDER.length !== GAMES.length || GAMES.some((g) => !MAP_ORDER.includes(g.id))) e.push('map: every game must be on the map once');

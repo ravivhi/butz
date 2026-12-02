@@ -1,14 +1,17 @@
-/* Home (SPEC R-N1): one huge Map button (the only way to a game), notebooks (locked ones are bought there). First-run setup starts with the child's gender (R-PA2). */
+/* Home (SPEC R-N1): one huge Map button (the only way to a game), the pets with the high score (points), "ביצה חדשה!"
+   when a new egg opens. First-run setup starts with the child's gender (R-PA2). */
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { createProfile, go, switchProfile, useProfile, useStore } from '../state/store';
 import { Big, Card, Screen, StarPill, Txt } from '../ui/kit';
 import { Butz } from '../ui/Butz';
-import { LiveSticker } from '../ui/LiveSticker';
+import { Sprite } from '../ui/PetStage';
+import { EggIcon, NewEggCard, PetBox, PointsPill } from './Pets';
 import { FONT, ROW, useLayout, usePalette } from '../ui/theme';
-import { onSpeechInfo, say, speechInfo } from '../services/speech';
-import { envelopePrice } from '../engine/economy';
-import { APP_NAME, BUTZ, BUTZ_FUN, SAY, g, type Gender, type Trick } from '../engine/phrases';
+import { RATE, onSpeechInfo, say, speechInfo } from '../services/speech';
+import { PETS, PET_SAY } from '../engine/content/pets';
+import { eggsOpen, petStatus, untoldEggs } from '../engine/pets';
+import { APP_NAME, BUTZ, BUTZ_BABIES, BUTZ_CALLS, BUTZ_FUN, SAY, g, type Gender, type Trick } from '../engine/phrases';
 
 export const AVATARS = ['🦊', '🐻', '🐼', '🐯', '🐰', '🐸', '🦄', '🐧', '🐶', '🐱', '🦁', '🐨'];
 
@@ -28,45 +31,74 @@ function NoVoiceBanner() {
   );
 }
 
-/** The newest stickers, alive, next to Butz: a reminder of what practice buys. */
-function LatestStickers() {
+/** Before the first hatch: the egg waiting for the child, next to Butz (after that, the box of pets). */
+function FirstEgg() {
   const p = useProfile()!;
   const { s } = useLayout();
-  const latest = Object.values(p.wallet.stickers).flat().filter((x) => !x.endsWith(':gold'));
-  const show = latest.slice(-3);
-  if (!show.length) return null;
+  if (Object.keys(p.pets.pets).length) return null;
+  const egg = PETS.find((pet) => petStatus(p.pets, pet.id) === 'egg');
+  if (!egg) return null;
   return (
-    <View style={{ flexDirection: ROW, gap: s(10) }} testID="latest-stickers">
-      {show.map((id) => <LiveSticker key={id} id={id} size={s(58)} testID={'live-' + id} />)}
-    </View>
+    <Pressable testID="home-egg" accessibilityLabel={PET_SAY.egg} onPress={() => go({ name: 'pets' })}>
+      <Sprite id={egg.id} kind="egg" size={s(90)} />
+    </Pressable>
   );
 }
 
 export function Home() {
   const p = useProfile()!;
   const pal = usePalette();
-  const { s, short, landscape } = useLayout();
-  const surprise = p.wallet.stars >= envelopePrice(p.wallet) || !!p.wallet.golden;
-  // Butz on Home: the first tap always explains; later taps pick the explanation or one of his funny lines at random
+  const { s, w, short, landscape } = useLayout();
+  // the game and the pets: two buttons of one size (the pets button's long name may need two lines: the game button takes its height)
+  const bigW = Math.min(s(360), landscape ? (w - s(60)) / 2 : w - s(40));
+  const [petsH, setPetsH] = useState(0);
+  // an egg to hatch (new, or still waiting) makes the pets button glow
+  const eggWaiting = eggsOpen(p.pets.points) > Object.keys(p.pets.pets).length;
+  // Butz on Home: with pets he stands by their carton and says one of his baby lines (each with its own move), and on
+  // every other line he calls his name; before the first pet, the first tap explains and later taps pick the explanation or
+  // one of his funny lines
   const taps = useRef(0);
+  const lastLine = useRef(-1);
   const [trick, setTrick] = useState<{ kind: Trick; n: number } | null>(null);
+  const hasPets = Object.keys(p.pets.pets).length > 0;
   const tapButz = () => {
-    const k = taps.current++ === 0 ? -1 : Math.floor(Math.random() * (BUTZ_FUN.length + 1)) - 1;
+    const my = ++taps.current;
+    if (hasPets) {
+      let k = Math.floor(Math.random() * BUTZ_BABIES.length);
+      if (k === lastLine.current) k = (k + 1) % BUTZ_BABIES.length;
+      lastLine.current = k;
+      const line = BUTZ_BABIES[k];
+      const call = Math.random() < 0.5 ? BUTZ_CALLS[Math.floor(Math.random() * BUTZ_CALLS.length)] : null;
+      setTrick({ kind: line.trick, n: Date.now() });
+      say(line.text, { rate: RATE.talk }).then(() => { if (call && my === taps.current) say(call.text, { rate: call.rate }); });
+      return;
+    }
+    const k = my === 1 ? -1 : Math.floor(Math.random() * (BUTZ_FUN.length + 1)) - 1;
     if (k < 0) { setTrick(null); say(g(SAY.homeHelp, p.gender)); return; }
     const f = BUTZ_FUN[k];
     setTrick({ kind: f.trick, n: Date.now() });
     say(f.text, { rate: f.rate });
   };
+  const butzSize = Math.min(s(170), short * 0.34);
+  const butz = (size: number, nearPets: boolean) => (
+    <Pressable testID="help" accessibilityRole="button" accessibilityLabel="הסבר" onPress={tapButz}>
+      {/* next to the carton he leans over it and looks down at the babies */}
+      <Butz size={size} mood="happy" trick={trick ?? undefined} {...(nearPets ? { lean: -8, gaze: [-6, 7] as [number, number], toward: -1 as const } : {})} />
+    </Pressable>
+  );
   return (
     <Screen testID="home">
-      <View style={{ flexDirection: ROW, alignItems: 'center', justifyContent: 'space-between', padding: s(12) }}>
-        <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(8) }}>
+      <View style={{ flexDirection: ROW, alignItems: 'center', justifyContent: 'space-between', gap: s(8), padding: s(12) }}>
+        {/* a long name gives way, so the high score, the stars and the parents button always fit */}
+        <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(8), flexShrink: 1 }}>
           <View testID="avatar" accessibilityLabel={p.name} style={{ width: s(50), height: s(50), borderRadius: s(25), backgroundColor: pal.card, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: s(28) }}>{p.avatar}</Text>
           </View>
-          <Txt size={24} font="uiHeavy">{p.name}</Txt>
+          <Txt size={24} font="uiHeavy" lines={1} style={{ flexShrink: 1 }}>{p.name}</Txt>
         </View>
         <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(10) }}>
+          {/* the high score: a point for every game won without a mistake */}
+          <PointsPill n={p.pets.points} />
           <StarPill n={p.wallet.stars} />
           {/* top-left: the parents area, behind a multiplication question */}
           <Pressable testID="nav-parent" accessibilityRole="button" accessibilityLabel="בקרת הורים" onPress={() => go({ name: 'gate' })}
@@ -76,22 +108,28 @@ export function Home() {
         </View>
       </View>
       <NoVoiceBanner />
-      <View style={{ flex: 1, flexDirection: landscape ? ROW : 'column', alignItems: 'center', justifyContent: 'space-evenly', padding: s(12) }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, flexDirection: landscape ? ROW : 'column', alignItems: 'center', justifyContent: 'space-evenly', gap: s(12), padding: s(12) }}>
         <View style={{ alignItems: 'center', gap: s(14) }}>
-          <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(12) }}>
-            {/* tapping Butz explains the app (no separate 👂 button on Home); after the first tap he sometimes just clowns around */}
-            <Pressable testID="help" accessibilityRole="button" accessibilityLabel="הסבר" onPress={tapButz}>
-              <Butz size={Math.min(s(170), short * 0.34)} mood="happy" trick={trick ?? undefined} />
-            </Pressable>
+          {hasPets ? (
+            // all the child's pets as babies in a carton, Butz behind it looking over them (owner, 2 Dec 2026)
+            <PetBox maxW={bigW} butz={{ size: butzSize * 0.9, node: butz(butzSize * 0.9, true) }} />
+          ) : (
+            <View style={{ flexDirection: ROW, alignItems: 'flex-end', gap: s(12) }}>
+              {/* tapping Butz explains the app (no separate 👂 button on Home); after the first tap he sometimes just clowns around */}
+              {butz(butzSize, false)}
+              <FirstEgg />
+            </View>
+          )}
+          {untoldEggs(p.pets) ? <NewEggCard gender={p.gender} maxW={bigW} /> : null}
+        </View>
+        {/* the pets button right under the game button (owner, 1 Dec 2026) */}
+        <View style={{ alignItems: 'center', gap: s(14) }}>
+          <Big label="מִשְׂחָק" emoji="🎮" size="xl" color={pal.green} onPress={() => go({ name: 'map' })} testID="nav-map" glow style={{ width: bigW }} h={petsH || undefined} />
+          <View onLayout={(e) => setPetsH(Math.round(e.nativeEvent.layout.height))}>
+            <Big label={PET_SAY.home} icon={<EggIcon size={s(54)} wobble={eggWaiting} />} size="xl" color={pal.purple} onPress={() => go({ name: 'pets' })} testID="nav-pets" glow={eggWaiting} style={{ width: bigW }} />
           </View>
-          <LatestStickers />
-          <Big label="מִשְׂחָק" emoji="🎮" size="xl" color={pal.green} onPress={() => go({ name: 'map' })} testID="nav-map" glow />
         </View>
-        <View style={{ flexDirection: landscape ? 'column' : ROW, gap: s(14), flexWrap: 'wrap', justifyContent: 'center' }}>
-          {/* no shop button (owner, 28 Nov 2026): locked notebooks are bought right in the notebooks screen */}
-          <Big label="מַחְבָּרוֹת" emoji={surprise ? '✉️' : '📒'} size="m" color={pal.purple} onPress={() => go({ name: 'notebooks' })} testID="nav-notebooks" glow={surprise} />
-        </View>
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
@@ -142,7 +180,7 @@ export function Setup() {
         </View>
         <Card style={{ width: '100%', maxWidth: s(520), gap: s(12) }}>
           <Txt size={18} font="ui" center={false}>{gender === 'girl' ? 'השם שלה (לא חובה)' : 'השם שלו (לא חובה)'}</Txt>
-          <TextInput testID="name" value={name} onChangeText={setName} maxLength={24} placeholder={gender === 'girl' ? 'למשל: נועה' : 'למשל: יונתן'}
+          <TextInput testID="name" value={name} onChangeText={setName} maxLength={24}
             style={{ fontFamily: FONT.ui, fontSize: t(22), borderWidth: s(2), borderColor: pal.line, borderRadius: s(14), padding: s(10), textAlign: 'right', writingDirection: 'rtl', color: pal.ink, backgroundColor: '#FFFFFF' }} />
           <Txt size={18} font="ui" center={false}>בחרו חבר/ה</Txt>
           <View style={{ flexDirection: ROW, flexWrap: 'wrap', gap: s(8), justifyContent: 'center' }}>

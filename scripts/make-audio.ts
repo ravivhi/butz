@@ -3,7 +3,7 @@
    or create .secrets/azure-speech.json = {"key": "…", "region": "westeurope"} (git-ignored). Then: npm run audio.
    Incremental: files that exist are kept, so a rerun only adds new or changed lines. Writes assets/audio/<hash>.mp3,
    src/services/clips.generated.ts (the app plays these instead of the device voice) and test-results/audio-review.html.
-   Options: --dry (count only, no key needed)  --limit N  --voice he-IL-HilaNeural  --prune (delete unused files). */
+   Options: --dry (count only, no key needed)  --limit N  --voice he-IL-AvriNeural  --prune (delete unused files). */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,7 +16,8 @@ const argv = process.argv.slice(2);
 const opt = (name: string): string | undefined => { const i = argv.indexOf('--' + name); return i >= 0 ? argv[i + 1] : undefined; };
 const flag = (name: string): boolean => argv.includes('--' + name);
 
-const VOICE = opt('voice') ?? process.env.AZURE_SPEECH_VOICE ?? 'he-IL-AvriNeural';
+// Butz has a woman's voice
+const VOICE = opt('voice') ?? process.env.AZURE_SPEECH_VOICE ?? 'he-IL-HilaNeural';
 const RATE: Record<Spoken['kind'], string> = { sound: '-12%', word: '-8%', talk: '-4%' };
 const FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
 const AUDIO_DIR = join(root, 'assets', 'audio');

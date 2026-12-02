@@ -193,24 +193,35 @@ const MAX_STONES = 6;
 export function Hop(p: MechProps) {
   const it = p.item;
   const pal = usePalette();
-  const { s } = useLayout();
+  const { s, t } = useLayout();
   const [n, setN] = useState(0);
   const [frog, setFrog] = useState(-1);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setN(0); setFrog(-1); setBusy(false); }, [it.id]);
+  // the right count: the stones up to here show their syllables (the answer, read on the stones)
+  const [shown, setShown] = useState(-1);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { setN(0); setFrog(-1); setBusy(false); setShown(-1); }, [it.id]);
   useEffect(() => { if (p.help >= 2) setN(it.count!); }, [p.help, it.count]);
+  const syl = it.word?.syl ?? [];
   const jump = async () => {
     if (busy || n === 0) return;
     setBusy(true);
-    const parts = (it.word?.syl ?? []).map(speakSyllable);
+    const right = n === it.count;
+    const parts = syl.map(speakSyllable);
     for (let i = 0; i < n; i++) {
       setFrog(i);
+      if (right) setShown(i);
       sfx('tap');
-      if (n === it.count && p.auto) await say(parts[i], { rate: RATE.stimulus });
+      if (right && p.auto) await say(parts[i], { rate: RATE.stimulus });
       else await new Promise((r) => setTimeout(r, 380));
     }
-    if (n === it.count) await p.onRight({ quiet: true });
-    else { setFrog(-1); setBusy(false); p.onWrong(String(n)); }
+    if (!alive.current) return;
+    if (right) {
+      // a moment to read the whole word on the stones
+      await new Promise((r) => setTimeout(r, 600));
+      if (alive.current) await p.onRight({ quiet: true });
+    } else { setFrog(-1); setBusy(false); p.onWrong(String(n)); }
   };
   const stone = n > 4 ? 50 : 62;
   return (
@@ -219,9 +230,15 @@ export function Hop(p: MechProps) {
       <View style={{ flexDirection: ROW, alignItems: 'flex-end', gap: s(6), minHeight: s(110), backgroundColor: '#BDE7FF', borderRadius: s(30), padding: s(12), borderWidth: s(3), borderColor: pal.line }} testID="pond">
         <Text style={{ fontSize: s(44), opacity: frog < 0 ? 1 : 0.25 }}>🐸</Text>
         {Array.from({ length: n }, (_, i) => (
-          <View key={i} style={{ alignItems: 'center' }}>
+          <View key={i} testID={'hop-stone-' + i} style={{ alignItems: 'center' }}>
             <Text style={{ fontSize: s(40), opacity: frog === i ? 1 : 0 }}>🐸</Text>
-            <View style={{ width: s(stone), height: s(30), borderRadius: s(20), backgroundColor: p.help >= 2 ? pal.yellow : '#7CB342', borderWidth: s(3), borderColor: pal.line }} />
+            {i <= shown ? (
+              <View testID={'syl-' + i} style={{ minWidth: s(stone), minHeight: s(30), paddingHorizontal: s(6), borderRadius: s(20), backgroundColor: '#DCEDC8', borderWidth: s(3), borderColor: pal.line, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: FONT.read, fontSize: t(n > 4 ? 20 : 26), color: pal.ink }}>{syl[i]}</Text>
+              </View>
+            ) : (
+              <View style={{ width: s(stone), height: s(30), borderRadius: s(20), backgroundColor: p.help >= 2 ? pal.yellow : '#7CB342', borderWidth: s(3), borderColor: pal.line }} />
+            )}
           </View>
         ))}
       </View>

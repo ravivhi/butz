@@ -1,4 +1,4 @@
-/* Play: one game chosen on the map; the end screen with the surprise envelope; the playful starting check. */
+/* Play: one game chosen on the map; the end screen (stars, points, the way to the pets); the playful starting check. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { GameHost, type SessionResult } from '../games/GameHost';
@@ -6,7 +6,10 @@ import { Mechanic, type HostItem } from '../games/mechanics';
 import { DEFAULT_SPINE, GAME, type GameId } from '../engine/curriculum';
 import { openPlaySpec } from '../engine/planner';
 import { answerPlacement, currentItem, startPlacement, type PlacementState } from '../engine/placement';
-import { envelopePrice, STARS } from '../engine/economy';
+import { STARS } from '../engine/economy';
+import { eggsOpen, untoldEggs } from '../engine/pets';
+import { PET_SAY } from '../engine/content/pets';
+import { EggIcon, NewEggCard } from './Pets';
 import { makeRng } from '../engine/rng';
 import { BUTZ, SAY, g } from '../engine/phrases';
 import { back, home, knownFor, replace, updateProfile, useProfile } from '../state/store';
@@ -37,8 +40,11 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
   const { s, short } = useLayout();
   const [burst] = useState(1);
   const said = useRef(false);
-  const price = envelopePrice(p.wallet);
   const won = result.stars > 0;
+  // an egg the child can hatch (a new one, or one still waiting) makes the pets button glow
+  const eggWaiting = untoldEggs(p.pets) > 0 || eggsOpen(p.pets.points) > Object.keys(p.pets.pets).length;
+  // this game's point opened a new egg: "ביצה חדשה!" right away
+  const newEgg = result.points > 0 && untoldEggs(p.pets) > 0;
   if (!said.current) {
     said.current = true;
     if (won) sfx('win');
@@ -52,21 +58,18 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
           <Butz size={Math.min(s(200), short * 0.4)} mood={won ? 'cheer' : 'happy'} />
           <HelpButton text={g(SAY.sessionEndHelp, p.gender)} />
         </View>
-        {won ? <Txt size={44} font="uiHeavy">{`+${result.stars} ⭐${result.golden ? ' 🏆' : ''}`}</Txt>
-          : <View testID="no-prize" style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={26} font="read">{g(SAY.noPrize, p.gender)}</Txt></View>}
+        {won ? (
+          <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(22) }}>
+            <Txt size={44} font="uiHeavy">{`+${result.stars} ⭐`}</Txt>
+            {result.points ? <View testID="session-points"><Txt size={44} font="uiHeavy">{`+${result.points} 🏆`}</Txt></View> : null}
+          </View>
+        ) : <View testID="no-prize" style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={26} font="read">{g(SAY.noPrize, p.gender)}</Txt></View>}
+        {newEgg ? <NewEggCard gender={p.gender} /> : null}
         <View style={{ flexDirection: ROW, gap: s(14), flexWrap: 'wrap', justifyContent: 'center' }}>
-          {p.wallet.golden ? (
-            <Big label="מַעֲטָפַת זָהָב!" emoji="🏆" color={pal.gold} glow onPress={() => replace({ name: 'notebook', id: p.wallet.active })} testID="open-golden" />
-          ) : null}
-          {p.wallet.stars >= price ? (
-            <Big label="הַפְתָּעָה!" emoji="✉️" color={pal.purple} glow onPress={() => replace({ name: 'notebook', id: p.wallet.active, open: true })} testID="open-surprise" />
-          ) : null}
+          <Big label={PET_SAY.home} icon={<EggIcon size={s(40)} wobble={eggWaiting} />} color={pal.purple} glow={eggWaiting} onPress={() => replace({ name: 'pets' })} testID="end-pets" />
           <Big label="עוֹד!" emoji="▶️" color={pal.green} onPress={again} testID="again" />
           <Big emoji="🏠" color={pal.blue} onPress={home} testID="home-btn" />
         </View>
-        {p.wallet.stars < price ? (
-          <Txt size={20} font="uiMed" color={pal.soft}>{`✉️ ${p.wallet.stars}/${price} ⭐`}</Txt>
-        ) : null}
       </View>
       {won ? <Burst run={burst} emojis={['⭐', '🎉', '✨', '🏆']} /> : null}
     </Screen>

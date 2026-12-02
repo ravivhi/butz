@@ -24,8 +24,12 @@ function usePress() {
   return { scale, onPressIn: () => to(0.94), onPressOut: () => to(1) };
 }
 
-export function Big({ label, emoji, color, onPress, speak, size = 'l', testID, disabled, style, glow }: {
+export function Big({ label, emoji, icon, color, onPress, speak, size = 'l', testID, disabled, style, glow, h }: {
   label?: string; emoji?: string; color?: string; onPress: () => void; speak?: string; size?: 's' | 'm' | 'l' | 'xl'; testID?: string; disabled?: boolean; style?: StyleProp<ViewStyle>; glow?: boolean;
+  /** a picture in place of the emoji */
+  icon?: ReactNode;
+  /** a fixed height, to match another button */
+  h?: number;
 }) {
   const pal = usePalette();
   const { s } = useLayout();
@@ -44,12 +48,12 @@ export function Big({ label, emoji, color, onPress, speak, size = 'l', testID, d
         onPressOut={p.onPressOut}
         onPress={() => { if (speak) say(speak); onPress(); }}
         style={{
-          flexDirection: ROW, alignItems: 'center', justifyContent: 'center', gap: s(10), backgroundColor: bg, opacity: disabled ? 0.45 : 1,
+          flexDirection: ROW, alignItems: 'center', justifyContent: 'center', gap: s(10), backgroundColor: bg, opacity: disabled ? 0.45 : 1, height: h,
           paddingVertical: s(pad), paddingHorizontal: s(pad * 1.4), borderRadius: s(pad * 1.6), borderWidth: s(3), borderColor: pal.line,
           shadowColor: pal.line, shadowOffset: { width: 0, height: s(5) }, shadowOpacity: 1, shadowRadius: 0, elevation: 6,
           ...(glow ? { borderColor: pal.glow, borderWidth: s(5) } : null),
         }}>
-        {emoji ? <Text style={{ fontSize: s(fs * 1.25) }}>{emoji}</Text> : null}
+        {icon ?? (emoji ? <Text style={{ fontSize: s(fs * 1.25) }}>{emoji}</Text> : null)}
         {label ? <Txt size={fs} font="uiHeavy" color="#FFFFFF">{label}</Txt> : null}
       </Pressable>
     </Animated.View>

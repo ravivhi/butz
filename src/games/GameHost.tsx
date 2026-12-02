@@ -11,7 +11,8 @@ import { GAME, GOLDEN_GAMES, type GameId } from '../engine/curriculum';
 import { generate, PICK_LETTERS, type ActivitySpec, type Item } from '../engine/generators';
 import { LETTER, nfc } from '../engine/hebrew';
 import { adjustLevel, closeReview, gameLevel, introduce, markSeen, record, dayKey, type Attempt, type Level } from '../engine/learner';
-import { activityStars, goldenPrize, itemCredit } from '../engine/economy';
+import { activityStars, itemCredit } from '../engine/economy';
+import { addPoint, noMistakes } from '../engine/pets';
 import { makeRng } from '../engine/rng';
 import { DONE, MODEL, PRAISE, SAY, TRY, g } from '../engine/phrases';
 import { knownFor, updateProfile, useProfile, type Profile } from '../state/store';
@@ -70,8 +71,8 @@ function LetterPicker({ picks, onToggle, girl }: { picks: string[]; onToggle: (i
   );
 }
 
-/** `golden`: golden envelopes won (story games). */
-export interface SessionResult { stars: number; acts: number; early: boolean; golden: number }
+/** `points`: games won without a mistake (a point each, for the pets' eggs). */
+export interface SessionResult { stars: number; acts: number; early: boolean; points: number }
 
 export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onFinish: (r: SessionResult) => void; onExit: () => void }) {
   const profile = useProfile()!;
@@ -88,10 +89,10 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
   const [burst, setBurst] = useState(0);
   const [cheer, setCheer] = useState(0);
   const [earned, setEarned] = useState(0);
-  const [wonGolden, setWonGolden] = useState(false);
+  const [point, setPoint] = useState(false);
   const [usedHint, setUsedHint] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
-  const st = useRef({ hinted: false, itemHint: false, wrongs: 0, first: undefined as string | undefined, t0: 0, log: [] as Attempt[], credit: [] as number[], mastered: 0, struggle: 0, total: 0, golden: 0, recentMiss: [] as boolean[], early: false, locked: false, token: 0 });
+  const st = useRef({ hinted: false, itemHint: false, wrongs: 0, first: undefined as string | undefined, t0: 0, log: [] as Attempt[], credit: [] as number[], mastered: 0, struggle: 0, total: 0, points: 0, recentMiss: [] as boolean[], early: false, locked: false, token: 0 });
   const rng = useMemo(() => makeRng(), []);
   const spec = plan[ai];
   const item = items[ii];
@@ -105,7 +106,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     stopSpeech();
     const total = st.current.total;
     updateProfile((p) => { p.sessions.push({ day: dayKey(Date.now()), acts: ai + 1, stars: total }); if (p.sessions.length > 120) p.sessions.splice(0, p.sessions.length - 120); });
-    onFinish({ stars: total, acts: plan.length, early, golden: st.current.golden });
+    onFinish({ stars: total, acts: plan.length, early, points: st.current.points });
   }, [ai, onFinish, plan.length]);
 
   /* ---------- activity start */
@@ -256,18 +257,18 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     };
     const hinted = st.current.hinted;
     const stars = hinted ? 0 : activityStars(outcome);
-    const golden = !hinted && goldenPrize(outcome);
+    const perfect = noMistakes(scored, hinted);
     updateProfile((p) => {
       if (spec.mode === 'review') closeReview(p.learner, spec.skill, scored, Date.now());
       p.wallet.stars += stars;
-      if (golden) p.wallet.golden = (p.wallet.golden ?? 0) + 1;
+      if (perfect) addPoint(p.pets);
     });
     st.current.total += stars;
-    if (golden) st.current.golden++;
+    if (perfect) st.current.points++;
     const fatigue = st.current.recentMiss.length >= 6 && st.current.recentMiss.filter(Boolean).length > 3;
     st.current.early = fatigue;
     setEarned(stars);
-    setWonGolden(golden);
+    setPoint(perfect);
     setUsedHint(hinted);
     setPhase('done');
     setMood(stars ? 'cheer' : 'happy');
@@ -366,8 +367,12 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
         {phase === 'done' ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: s(16) }} testID="activity-done">
             <Butz size={Math.min(s(170), short * 0.36)} mood={earned ? 'cheer' : 'happy'} />
-            {earned ? <Txt size={46} font="uiHeavy">{`+${earned} ⭐${wonGolden ? ' 🏆' : ''}`}</Txt>
-              : <View testID={usedHint ? 'hint-no-stars' : 'no-prize'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={24} font="read">{g(usedHint ? SAY.hintNoStars : SAY.noPrize, gender)}</Txt></View>}
+            {earned ? (
+              <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(22) }}>
+                <Txt size={46} font="uiHeavy">{`+${earned} ⭐`}</Txt>
+                {point ? <View testID="point"><Txt size={46} font="uiHeavy">{'+1 🏆'}</Txt></View> : null}
+              </View>
+            ) : <View testID={usedHint ? 'hint-no-stars' : 'no-prize'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={24} font="read">{g(usedHint ? SAY.hintNoStars : SAY.noPrize, gender)}</Txt></View>}
             <Big label="מַמְשִׁיכִים" emoji="➡️" color={pal.green} onPress={() => { st.current.token++; stopSpeech(); advanceActivity(); }} testID="next-activity" />
           </View>
         ) : null}

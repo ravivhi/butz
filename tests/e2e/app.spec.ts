@@ -81,7 +81,14 @@ async function answer(page: Page, s: Snap, wrong = false) {
       return;
     case 'letterTrace': await trace(page, it.trace!); return;
     case 'wordBakery': for (const b of it.sequence!) await tap(page, 'blk-' + b); return;
-    case 'syllableHop': for (let i = 0; i < it.count!; i++) await tap(page, 'stone-add'); await tap(page, 'jump'); return;
+    case 'syllableHop': {
+      // the word stays on the pond a moment after a right jump: a second answer must not pile stones onto the next word
+      const have = await page.locator('[data-testid^="hop-stone-"]').count();
+      for (let i = have; i < it.count!; i++) await tap(page, 'stone-add');
+      for (let i = have; i > it.count!; i--) await tap(page, 'stone-remove');
+      await tap(page, 'jump');
+      return;
+    }
     case 'missingLetter':
       for (const [j, gp] of it.gaps!.entries()) {
         const miss = gp.options.find((o) => o !== gp.answer);
@@ -147,7 +154,7 @@ async function firstRun(page: Page, name: string, wrong = false, gender: 'boy' |
   await playUntil(page, 'placement-done', { wrong });
 }
 
-test('first run: gender first, starting check, a game from the map, a live sticker', async ({ page }) => {
+test('first run: gender first, starting check, a game from the map, a point, hatching and feeding a pet', async ({ page }) => {
   const errors = trackErrors(page);
   await firstRun(page, 'נועה');
   const p0 = (await state(page)).profiles[0];
@@ -162,23 +169,38 @@ test('first run: gender first, starting check, a game from the map, a live stick
   // Silent by default: no instruction, stimulus, praise or end-of-activity line is read unless the child taps.
   const chatter = ['הַקְשִׁיבִי', 'גְּעִי', 'כָּל הַכָּבוֹד', 'יֹפִי', 'סִיַּמְנוּ', 'אֵיזוֹ הַרְפַתְקָה', 'אֲנִי בּוּטְס'].map(N);
   expect(said.filter((t) => chatter.some((c) => t.includes(c)))).toEqual([]);
-  // Stickers are within reach: the placement stars plus one game buy an envelope (5 stars).
+  // a game won without a mistake: stars and a point (the high score); the first egg waits on Home
   expect(await stars(page)).toBeGreaterThanOrEqual(10 + 2);
-  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 7; (window as any).__butz.go({ name: 'notebook', id: s.profiles[0].wallet.active, open: true }); });
-  await tap(page, 'envelope');
-  await expect(page.getByTestId('reveal')).toBeVisible();
-  // no button: the sticker goes into the notebook by itself
-  await expect(page.getByTestId('reveal')).toBeHidden({ timeout: 5000 });
-  const sticker = page.locator('[data-testid^="sticker-"]');
-  await expect(sticker).toHaveCount(1);
-  await sticker.first().click();
-  expect(await stars(page)).toBe(2);
-  await expect(page.getByText('✉️ 2/5 ⭐')).toBeVisible();
-  // progress survives a reload, and the newest sticker is alive on the home screen
+  await expect(page.getByTestId('session-points')).toBeVisible();
+  expect((await state(page)).profiles[0].pets.points).toBe(1);
+  await tap(page, 'home-btn');
+  await expect(page.getByTestId('points')).toContainText('1');
+  await expect(page.getByTestId('nav-notebooks')).toHaveCount(0);
+  await tap(page, 'new-egg-see');
+  await expect(page.getByTestId('pets')).toBeVisible();
+  await expect(page.getByTestId('egg-need-mimi')).toContainText('10');
+  // hatching happens on the pet's own page: no text while it runs, then the new friend
+  await tap(page, 'hatch-bobo');
+  await expect(page.getByTestId('hatching')).toBeVisible();
+  await expect(page.getByTestId('hatch-done')).toBeVisible({ timeout: 10000 });
+  await tap(page, 'hatch-done');
+  await expect(page.getByTestId('pet')).toBeVisible();
+  // one tap feeds: the meal costs 2 stars and is eaten at once (no shop page); the progress moves after the eating
+  const before = await stars(page);
+  await tap(page, 'pet-feed');
+  expect(await stars(page)).toBe(before - 2);
+  await expect(page.getByTestId('pet-bubble')).toBeVisible({ timeout: 6000 });
+  await expect(page.getByTestId('progress-food')).toContainText('1/3');
+  expect(await spoken(page), 'the pets are silent').toEqual(said);
+  // progress survives a reload, and the pet is alive on the home screen
   await page.reload();
   await expect(page.getByTestId('home')).toBeVisible();
-  await expect(page.locator('[data-testid^="live-"]')).toHaveCount(1);
-  expect((await state(page)).profiles[0].wallet.stickers.animals.length).toBe(1);
+  await expect(page.getByTestId('pet-box')).toBeVisible();
+  await expect(page.getByTestId('pets-egg')).toBeVisible();
+  // a tap tickles the pet in the box: it laughs, and Home stays
+  await tap(page, 'box-pet-bobo');
+  await expect(page.getByTestId('home')).toBeVisible();
+  expect((await state(page)).profiles[0].pets.pets.bobo.fed).toBe(1);
   expect(errors).toEqual([]);
 });
 
@@ -254,7 +276,7 @@ test('the map lists every game in learning order (no worlds); each is open, even
   await firstRun(page, 'דנה', true);
   await page.evaluate(() => (window as any).__butz.go({ name: 'map' }));
   const games = await page.locator('[data-testid^="game-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(5)));
-  expect(games).toEqual(['syllableHop', 'memoryMatch', 'balloonPop', 'letterTrace', 'missingLetter', 'wordBakery', 'storyDetective', 'storyPuzzle']);
+  expect(games).toEqual(['balloonPop', 'letterTrace', 'memoryMatch', 'missingLetter', 'wordBakery', 'syllableHop', 'storyDetective', 'storyPuzzle']);
   await expect(page.locator('[data-testid^="golden-"]'), 'the two story games are golden').toHaveCount(2);
   await expect(page.getByTestId('golden-storyDetective')).toBeVisible();
   await expect(page.getByTestId('golden-storyPuzzle')).toBeVisible();
@@ -348,23 +370,18 @@ test('stories: the whole story is one page of text, every question can go back t
   }
   await tap(page, 'opt-' + q.item!.answer);
   await playUntil(page, 'session-end');
-  // a story read well pays the most: more stars and a golden envelope with a sparkling sticker
+  // a story read well pays the most stars, and with no mistake a point too
   expect(await stars(page)).toBeGreaterThanOrEqual(10 + 3);
-  await tap(page, 'open-golden');
-  await tap(page, 'golden-envelope');
-  await expect(page.getByTestId('reveal')).toBeVisible();
-  // no button: the sticker goes into the notebook by itself
-  await expect(page.getByTestId('reveal')).toBeHidden({ timeout: 5000 });
-  const wallet = (await state(page)).profiles[0].wallet;
-  expect(wallet.golden).toBe(0);
-  expect(Object.values(wallet.stickers).flat().some((x: any) => [4, 13, 22, 29].includes(Number(String(x).split(':')[1]))), 'a sparkling sticker').toBeTruthy();
+  await expect(page.getByTestId('session-points')).toBeVisible();
+  const points = (await state(page)).profiles[0].pets.points;
+  expect(points).toBe(1);
   // guessing earns nothing: every question answered wrong first
   const before = await stars(page);
   await freePlay(page, 'storyDetective', 3);
   await playUntil(page, 'session-end', { wrong: true });
   await expect(page.getByTestId('no-prize')).toBeVisible();
   expect(await stars(page)).toBe(before);
-  expect((await state(page)).profiles[0].wallet.golden).toBe(0);
+  expect((await state(page)).profiles[0].pets.points, 'no point for guessing').toBe(points);
   // the child reads the story alone: nothing reads it aloud; level 3 stories have 10-12 sentences
   await freePlay(page, 'storyPuzzle', 3);
   await expect(page.getByTestId('sent-9')).toBeAttached();
@@ -425,33 +442,114 @@ test('parents area: ⚙️ → a multiplication question → time, week, a colou
   expect(errors).toEqual([]);
 });
 
-test('notebooks: locked ones follow the gender, are bought by tapping them, cost 5 stars at first; too few stars does nothing', async ({ page }) => {
+test('pets: the high score opens the eggs (10, 30, ...); every meal and play shows its price and is paid; a full row closes; growing brings a new look (the younger ones stay); a grown pet gets clothes; all silent', async ({ page }) => {
   const errors = trackErrors(page);
   await firstRun(page, 'גל');
-  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 3; (window as any).__butz.go({ name: 'home' }); });
-  await expect(page.getByTestId('nav-notebooks')).toBeVisible();
-  await expect(page.getByTestId('nav-shop')).toHaveCount(0); // no shop button on Home
-  await tap(page, 'nav-notebooks');
-  await expect(page.getByTestId('nb-princess')).toBeVisible();
-  await expect(page.getByTestId('nb-sports')).toHaveCount(0);
-  await expect(page.getByTestId('price-magic')).toHaveCount(0); // a starter notebook she already owns: no price
-  await expect(page.getByTestId('price-princess')).toContainText('5 ⭐');
-  await tap(page, 'nb-princess');
-  await page.waitForTimeout(500);
+  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 1; s.profiles[0].pets.points = 12; (window as any).__spoken.length = 0; (window as any).__butz.go({ name: 'home' }); });
+  await expect(page.getByTestId('nav-notebooks')).toHaveCount(0);
+  await expect(page.getByTestId('points')).toContainText('12');
+  await tap(page, 'nav-pets');
+  // a high score of 10 opens the second egg; only the next locked egg shows the high score that opens it, later ones a lock
+  await expect(page.getByTestId('hatch-bobo')).toBeVisible();
+  await expect(page.getByTestId('hatch-mimi')).toBeVisible();
+  await expect(page.getByTestId('egg-need-pingo')).toContainText('30');
+  await expect(page.getByTestId('egg-need-fifi')).toHaveCount(0);
+  await expect(page.getByTestId('egg-lock-fifi')).toBeVisible();
+  await expect(page.getByTestId('egg-lock-pingo')).toHaveCount(0);
+  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].pets.pets.mimi = { stage: 0, fed: 0, played: 0 }; (window as any).__butz.go({ name: 'pet', id: 'mimi' }); });
+  await expect(page.getByTestId('pet')).toBeVisible();
+  // the price is always on the button
+  await expect(page.getByTestId('pet-feed-tag')).toContainText('2');
+  await expect(page.getByTestId('pet-play-tag')).toContainText('3');
+  // too few stars: nothing is bought, and the way to earn more is one tap away
+  await tap(page, 'pet-play');
+  await expect(page.getByTestId('no-stars')).toBeVisible();
+  expect(await stars(page)).toBe(1);
+  await tap(page, 'earn-stars');
+  await expect(page.getByTestId('map')).toBeVisible();
+  // every play costs 3 stars, the second one too; when this stage has played enough, the toy closes (✅)
+  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 7; (window as any).__butz.go({ name: 'pet', id: 'mimi' }); });
+  await tap(page, 'pet-play');
+  expect(await stars(page)).toBe(4);
+  await expect(page.getByTestId('progress-play')).toContainText('1/2', { timeout: 8000 });
+  await expect(page.getByTestId('pet-bubble')).toBeVisible();
+  await expect(page.getByTestId('pet-play')).toBeEnabled({ timeout: 4000 });
+  await tap(page, 'pet-play');
+  expect(await stars(page)).toBe(1);
+  await expect(page.getByTestId('progress-play')).toContainText('2/2', { timeout: 8000 });
+  await expect(page.getByTestId('pet-play-tag')).toContainText('✅');
+  await expect(page.getByTestId('pet-play')).toBeDisabled();
+  // the last meal grows it: a new look; the baby look can still be seen in the strip
+  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 10; s.profiles[0].pets.pets.mimi.fed = 2; (window as any).__butz.go({ name: 'home' }); });
+  await page.evaluate(() => (window as any).__butz.go({ name: 'pet', id: 'mimi' }));
+  await expect(page.getByTestId('pet-look-0')).toBeVisible();
+  await tap(page, 'pet-feed');
+  await expect(page.getByTestId('grew')).toBeVisible({ timeout: 12000 });
+  await tap(page, 'grew-ok');
+  expect((await state(page)).profiles[0].pets.pets.mimi.stage).toBe(1);
+  await expect(page.getByTestId('pet-look-1')).toBeVisible();
+  await tap(page, 'stage-0');
+  await expect(page.getByTestId('pet-look-0')).toBeVisible();
+  await expect(page.getByTestId('stage-2')).toBeDisabled();
+  await tap(page, 'stage-1');
+  await expect(page.getByTestId('pet-look-1')).toBeVisible();
+  // a grown pet eats and plays no more: each look gets its own clothes (bought once, then off and on for free)
+  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 10; s.profiles[0].pets.pets.mimi.stage = 2; (window as any).__butz.go({ name: 'home' }); });
+  await page.evaluate(() => (window as any).__butz.go({ name: 'pet', id: 'mimi' }));
+  await expect(page.getByTestId('outfit')).toBeVisible();
+  await expect(page.getByTestId('pet-feed')).toHaveCount(0);
+  await expect(page.getByTestId('wear-grown-tiara-price')).toContainText('6');
+  await tap(page, 'wear-grown-tiara');
+  expect(await stars(page)).toBe(4);
+  await expect(page.getByTestId('worn-grown-tiara')).toBeVisible();
+  await expect(page.getByTestId('pet-bubble')).toBeVisible({ timeout: 4000 });
+  await tap(page, 'wear-grown-tiara');
+  await expect(page.getByTestId('worn-grown-tiara')).toHaveCount(0, { timeout: 3000 });
+  await tap(page, 'wear-grown-tiara');
+  await expect(page.getByTestId('worn-grown-tiara')).toBeVisible();
+  expect(await stars(page)).toBe(4);
+  await expect(page.getByTestId('wear-grown-pearls')).toBeEnabled({ timeout: 4000 });
+  await tap(page, 'wear-grown-pearls');
+  await expect(page.getByTestId('no-stars')).toBeVisible();
+  expect(await stars(page)).toBe(4);
+  await page.getByTestId('no-stars').click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 10; (window as any).__butz.go({ name: 'home' }); });
+  await page.evaluate(() => (window as any).__butz.go({ name: 'pet', id: 'mimi' }));
+  // the baby look has baby things of its own
+  await tap(page, 'stage-0');
+  await expect(page.getByTestId('wear-grown-tiara')).toHaveCount(0);
+  await expect(page.getByTestId('wear-baby-bottle-price')).toContainText('3');
+  await tap(page, 'wear-baby-bottle');
+  expect(await stars(page)).toBe(7);
+  await expect(page.getByTestId('worn-baby-bottle')).toBeVisible();
+  // Home's carton: every pet as a baby (even a grown one), wearing the baby things that are on
+  await page.evaluate(() => (window as any).__butz.go({ name: 'home' }));
+  const carton = page.getByTestId('pet-box');
+  await expect(carton).toBeVisible();
+  await expect(carton.getByTestId('pet-look-0')).toHaveCount(1);
+  await expect(carton.getByTestId('pet-look-2')).toHaveCount(0);
+  await expect(carton.getByTestId('worn-baby-bottle')).toBeVisible();
+  await expect(carton.getByTestId('worn-grown-tiara')).toHaveCount(0);
   expect(await spoken(page)).toEqual([]);
-  await expect(page.getByTestId('notebooks')).toBeVisible();
-  expect((await state(page)).profiles[0].wallet.owned).not.toContain('princess');
-  await page.evaluate(() => { const s = (window as any).__butz.getState(); s.profiles[0].wallet.stars = 12; (window as any).__butz.go({ name: 'home' }); });
-  await tap(page, 'nav-notebooks');
-  await tap(page, 'nb-princess');
-  await expect(page.getByTestId('notebook')).toBeVisible();
-  const w = (await state(page)).profiles[0].wallet;
-  expect(w.owned).toContain('princess');
-  expect(w.stars).toBe(7);
-  await tap(page, 'close');
-  await expect(page.getByTestId('notebooks')).toBeVisible();
-  await expect(page.getByTestId('price-princess')).toHaveCount(0);
-  await expect(page.getByTestId('price-sea')).toContainText('10 ⭐');
+  // Butz stands behind the carton (his head above it): a tap says one of his baby lines with its own move,
+  // and about half of them end with his name
+  const owl = carton.getByTestId('help');
+  const ob = (await owl.boundingBox())!;
+  const cb = (await carton.boundingBox())!;
+  expect(ob.y, 'his head peeks over the carton').toBeLessThan(cb.y + ob.height * 0.3);
+  let called = false;
+  for (let k = 0; k < 12 && !called; k++) {
+    const n = (await spoken(page)).length;
+    await owl.click({ position: { x: ob.width / 2, y: ob.height * 0.2 } });
+    await expect(carton.locator('[data-testid^="butz-"]')).toHaveCount(1);
+    await expect.poll(async () => (await spoken(page)).length).toBeGreaterThan(n);
+    await page.waitForTimeout(800);
+    const said = (await spoken(page)).slice(n);
+    expect(said[0], 'a baby line, not the explanation').not.toContain(N('בּוּטְס'));
+    // his name goes to the speech engine spelled with shuruk (בּוּטְס), said slowly
+    called = said.slice(1).some((t) => t.includes(N('בּוּטְס!')));
+  }
+  expect(called, 'some baby lines end with his name').toBeTruthy();
   expect(errors).toEqual([]);
 });
 
@@ -523,10 +621,36 @@ test("the phone's back button goes one screen back, and leaves the app only from
   await expect(page.getByTestId('home')).toBeVisible();
 
   // leaving a screen with the app's own ✕ also drops the extra entry
-  await tap(page, 'nav-notebooks');
+  await tap(page, 'nav-pets');
   await expect.poll(guard).toBe(true);
   await tap(page, 'close');
   await expect(page.getByTestId('home')).toBeVisible();
   await expect.poll(guard).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('the 🏠 button always goes home, also after too few stars sent the child from a pet to the games', async ({ page }) => {
+  const errors = trackErrors(page);
+  await firstRun(page, 'גל');
+  const screens = () => page.evaluate(() => (window as any).__butz.getState().stack.map((r: any) => r.name).join('>'));
+  await page.evaluate(() => {
+    const b = (window as any).__butz, s = b.getState();
+    s.profiles[0].wallet.stars = 0;
+    s.profiles[0].pets.pets.bobo = { stage: 0, fed: 0, played: 0 };
+    s.stack = [{ name: 'home' }];
+    b.go({ name: 'pets' }); b.go({ name: 'pet', id: 'bobo' });
+  });
+  await tap(page, 'pet-feed');
+  await tap(page, 'earn-stars');
+  await expect(page.getByTestId('map')).toBeVisible();
+  expect(await screens()).toBe('home>pets>pet>map');
+  await tap(page, 'close'); // the games list's 🏠
+  await expect(page.getByTestId('home')).toBeVisible();
+  expect(await screens()).toBe('home');
+  // the pets list's 🏠 too, from under a pet's page
+  await page.evaluate(() => { const b = (window as any).__butz; b.go({ name: 'pets' }); b.go({ name: 'pet', id: 'bobo' }); b.go({ name: 'pets' }); });
+  await tap(page, 'close');
+  await expect(page.getByTestId('home')).toBeVisible();
+  expect(await screens()).toBe('home');
   expect(errors).toEqual([]);
 });

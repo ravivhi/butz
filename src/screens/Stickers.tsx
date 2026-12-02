@@ -8,7 +8,7 @@ import { GOLD_STICKER, NOTEBOOK, isShiny, notebooksFor, stickerEmoji, stickerId 
 import { buyNotebook, envelopePrice, notebookFull, notebookPrice, openEnvelope, progress } from '../engine/economy';
 import { makeRng } from '../engine/rng';
 import { SAY, g, needMore } from '../engine/phrases';
-import { back, current, go, replace, updateProfile, useProfile } from '../state/store';
+import { back, current, go, home, replace, updateProfile, useProfile } from '../state/store';
 import { Big, Burst, Card, HelpButton, Round, Screen, TopBar, Txt } from '../ui/kit';
 import { LiveSticker } from '../ui/LiveSticker';
 import { ROW, useLayout, usePalette, useSettings } from '../ui/theme';
@@ -36,7 +36,7 @@ export function Notebooks() {
   const shown = [...notebooksFor(p.gender), ...p.wallet.owned.map((id) => NOTEBOOK[id]).filter((n) => n && n.gender !== 'all' && n.gender !== p.gender)];
   return (
     <Screen testID="notebooks">
-      <TopBar onClose={back} closeEmoji="🏠" stars={p.wallet.stars}>
+      <TopBar onClose={home} closeEmoji="🏠" stars={p.wallet.stars}>
         <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(10) }}>
           <Txt size={26} font="read">{g(SAY.notebooks, p.gender)}</Txt>
           <HelpButton text={g(SAY.notebooksHelp, p.gender)} size={46} />

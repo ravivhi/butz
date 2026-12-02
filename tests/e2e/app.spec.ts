@@ -239,6 +239,15 @@ test('instructions are written, nothing is spoken unless the child taps 🔊 / �
   await expect(page.getByTestId('go')).toHaveCount(0);
   await page.waitForTimeout(1000);
   expect(await spoken(page), 'the stimulus waits for 🔊').toEqual([]);
+  // syllable hop: the word is written for the child to read, with nothing to hear (no 🔊, no picture)
+  const word = await page.evaluate(() => (window as any).__butzGame.item.word.text);
+  await expect(page.getByTestId('hop-word')).toHaveText(word);
+  await expect(page.getByTestId('replay')).toHaveCount(0);
+  await expect(page.getByTestId('replay-visual')).toHaveCount(0);
+  // a game with something to hear waits for 🔊
+  await freePlay(page, 'wordBakery');
+  await page.waitForTimeout(1000);
+  expect(await spoken(page), 'the stimulus waits for 🔊').toEqual([]);
   await tap(page, 'replay');
   await expect.poll(async () => (await spoken(page)).length).toBeGreaterThan(0);
   expect(errors).toEqual([]);
@@ -504,10 +513,15 @@ test('pets: the high score opens the eggs (10, 30, ...); every meal and play sho
   expect(await stars(page)).toBe(4);
   await expect(page.getByTestId('worn-grown-tiara')).toBeVisible();
   await expect(page.getByTestId('pet-bubble')).toBeVisible({ timeout: 4000 });
+  await expect(page.getByTestId('pet-bubble')).toHaveCount(0, { timeout: 4000 });
   await tap(page, 'wear-grown-tiara');
   await expect(page.getByTestId('worn-grown-tiara')).toHaveCount(0, { timeout: 3000 });
+  // put back on: it just floats back (no cheer, no word), and the buttons stay free
   await tap(page, 'wear-grown-tiara');
   await expect(page.getByTestId('worn-grown-tiara')).toBeVisible();
+  await expect(page.getByTestId('wear-grown-pearls')).toBeEnabled();
+  await page.waitForTimeout(1600);
+  await expect(page.getByTestId('pet-bubble')).toHaveCount(0);
   expect(await stars(page)).toBe(4);
   await expect(page.getByTestId('wear-grown-pearls')).toBeEnabled({ timeout: 4000 });
   await tap(page, 'wear-grown-pearls');

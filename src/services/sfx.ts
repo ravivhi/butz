@@ -14,6 +14,26 @@ const SOURCES = {
   boing: require('../../assets/sfx/boing.wav'),
   twinkle: require('../../assets/sfx/twinkle.wav'),
   pop: require('../../assets/sfx/pop.wav'),
+  // the pets (soft, only when something happens to one)
+  hatch: require('../../assets/sfx/hatch.wav'),
+  grow: require('../../assets/sfx/grow.wav'),
+  munch: require('../../assets/sfx/munch.wav'),
+  gift: require('../../assets/sfx/gift.wav'),
+  grown: require('../../assets/sfx/grown.wav'),
+  egg: require('../../assets/sfx/egg.wav'),
+  'laugh-bobo': require('../../assets/sfx/laugh-bobo.wav'),
+  'laugh-mimi': require('../../assets/sfx/laugh-mimi.wav'),
+  'laugh-pingo': require('../../assets/sfx/laugh-pingo.wav'),
+  'laugh-fifi': require('../../assets/sfx/laugh-fifi.wav'),
+  'laugh-luna': require('../../assets/sfx/laugh-luna.wav'),
+  'laugh-splash': require('../../assets/sfx/laugh-splash.wav'),
+  'laugh-sunny': require('../../assets/sfx/laugh-sunny.wav'),
+  'laugh-twinkle': require('../../assets/sfx/laugh-twinkle.wav'),
+  'laugh-bubbles': require('../../assets/sfx/laugh-bubbles.wav'),
+  'laugh-coco': require('../../assets/sfx/laugh-coco.wav'),
+  'laugh-oliver': require('../../assets/sfx/laugh-oliver.wav'),
+  'laugh-tiko': require('../../assets/sfx/laugh-tiko.wav'),
+  'laugh-fluffy': require('../../assets/sfx/laugh-fluffy.wav'),
 };
 export type Sfx = keyof typeof SOURCES;
 
@@ -40,4 +60,10 @@ export function sfx(name: Sfx): void {
     else if (name === 'tap') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     else if (name === 'wrong') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
   } catch { /* no haptics */ }
+}
+
+/** A baby pet's own laugh (tickled in Home's carton). */
+export function petLaugh(pet: string): void {
+  const name = `laugh-${pet}`;
+  if (name in SOURCES) sfx(name as Sfx);
 }

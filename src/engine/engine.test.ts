@@ -148,6 +148,17 @@ test('Syllable Hop: one or two syllables at level 1, five at level 5', () => {
   assert.ok(five.size >= 12, `only ${five.size} different five-syllable words`);
 });
 
+test('Syllable Hop: the child reads the word (nothing to hear); the starting check, which tests sounds, keeps the picture', () => {
+  for (const L of [1, 3, 5] as Level[]) {
+    for (const it of play('syllableHop', L, L + 2)) {
+      assert.equal(it.show?.text, it.word!.text);
+      assert.ok(it.reading && !it.say?.length && !it.show?.emoji, `level ${L}: written, not spoken`);
+    }
+  }
+  const probe = generate({ game: 'syllableHop', skill: 'PA.count', mode: 'placement', n: 2 }, ctxFor(newLearner(), 1));
+  assert.ok(probe.every((it) => it.show?.emoji && it.say?.length && !it.reading));
+});
+
 test('levels: easy to hard', () => {
   for (const L of LEVELS) {
     // The Missing Letter: 1 / 1 / 1 / 2 / 3 boxes, the first letter at level 1, longer words higher up

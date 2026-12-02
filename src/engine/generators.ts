@@ -431,14 +431,24 @@ const HOP_POOL = [...WORDS.filter((w) => !w.units.includes('X.genuva')), ...LONG
 
 function gHop(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
   const L = levelOf(spec, ctx);
+  // the child reads the word (owner, 2 Dec 2026); the starting check, which tests sounds, still shows a picture
+  const read = spec.mode !== 'placement';
+  // the easiest level keeps to words the child can decode (when there are enough of them)
+  const dec = read && L === 1 ? new Set(decodableWords(ctx.known).map((w) => w.id)) : null;
+  const pool = (k: number) => {
+    const all = HOP_POOL.filter((w) => w.syl.length === k);
+    const mine = dec ? all.filter((w) => dec.has(w.id)) : [];
+    return mine.length >= 4 ? mine : all;
+  };
   const lens = byLevel(HOP_LENS, L).filter((k) => HOP_POOL.some((w) => w.syl.length === k));
-  const byLen = new Map([...new Set(lens)].map((k) => [k, byFreshness(HOP_POOL.filter((w) => w.syl.length === k), wKey, ctx)]));
+  const byLen = new Map([...new Set(lens)].map((k) => [k, byFreshness(pool(k), wKey, ctx)]));
   return Array.from({ length: n }, () => {
     const list = byLen.get(ctx.rng.pick(lens))!;
     const w = list.shift()!;
     list.push(w);
     return {
-      id: 'hop:' + w.id, skill: 'PA.count', game: 'syllableHop', level: L, word: w, say: [w.say ?? w.text], show: { emoji: w.emoji },
+      id: 'hop:' + w.id, skill: 'PA.count', game: 'syllableHop', level: L, word: w,
+      ...(read ? { show: { text: w.text }, reading: true } : { say: [w.say ?? w.text], show: { emoji: w.emoji } }),
       options: [], count: w.syl.length, hint: w.syl.map(speakSyllable), reveal: w.syl.map(speakSyllable),
     };
   });

@@ -6,9 +6,6 @@ Also writes src/ui/petGrown.ts: the new pictures, and for each look (baby, young
 eyes, mouth, neck, body, feet, hand), carried through the same warp from the landmarks below.
 
     .pets-venv\\Scripts\\python.exe scripts/grow-pets.py [--sheet out.png]
-
-Set-up (once; needs only pillow, numpy and scipy): uv venv .pets-venv --python 3.12; uv pip install --python
-.pets-venv/Scripts/python.exe pillow numpy scipy
 """
 from __future__ import annotations
 

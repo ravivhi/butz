@@ -12,8 +12,9 @@ import type { Attempt } from './learner.ts';
 export type Stage = 0 | 1 | 2;
 /** `outfit`: clothes bought for its looks, by id (true = worn now). */
 export interface PetState { stage: Stage; fed: number; played: number; outfit?: Record<string, boolean> }
-/** `points`: the high score shown on Home; `told`: how many opened eggs the child has been shown ("ביצה חדשה!"). */
-export interface PetsState { points: number; told: number; pets: Record<string, PetState>; active?: string }
+/** `points`: the high score shown on Home; `told`: how many opened eggs the child has been shown ("ביצה חדשה!"); `heard`: how
+    many have had their soft "new egg" chime (once per egg). */
+export interface PetsState { points: number; told: number; heard?: number; pets: Record<string, PetState>; active?: string }
 
 /** High score needed for each egg, in the order of PETS: the first egg is open at once, the next ones are hard. */
 export const EGG_POINTS = [0, 10, 30, 60, 100, 150, 200, 250, 300, 350, 400, 450, 500];
@@ -47,6 +48,9 @@ export function addPoint(s: PetsState): boolean {
 /** Opened eggs not shown to the child yet (Home shows "ביצה חדשה!" once for them). */
 export const untoldEggs = (s: PetsState): number => Math.max(0, eggsOpen(s.points) - s.told);
 export const tellEggs = (s: PetsState): void => { s.told = eggsOpen(s.points); };
+/** An opened egg whose chime has not sounded yet; `hearEggs` marks them all as heard. */
+export const unheardEgg = (s: PetsState): boolean => eggsOpen(s.points) > (s.heard ?? 0);
+export const hearEggs = (s: PetsState): void => { s.heard = eggsOpen(s.points); };
 
 export function hatch(s: PetsState, id: string): boolean {
   if (!PET[id] || petStatus(s, id) !== 'egg') return false;

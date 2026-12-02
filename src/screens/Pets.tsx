@@ -2,17 +2,18 @@
    on the food or the toy pays its price (always shown) and the pet eats or plays at once (no shop page); a full row
    closes until the pet grows. The strip on top shows the three looks (baby, young, grown): the ones reached can be
    seen again. A grown pet gets clothes instead of food and toys. Few words (one or two per button), big pictures, lots
-   of motion, no sound, no text while something moves, and never hunger, sadness or "must" (requests of 1 Dec 2026).
-   Lines said to the child are gendered (R-N7). */
+   of motion, soft sounds only when something happens (owner, 2 Dec 2026), no text while something moves, and never
+   hunger, sadness or "must" (requests of 1 Dec 2026). Lines said to the child are gendered (R-N7). */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { PET, PETS, PET_SAY, type ByPet, type PetInfo } from '../engine/content/pets';
 import {
-  EGG_POINTS, PET_PRICES, canCare, dress, eggsOpen, feed, growGoal, hatch, pay, petStatus, play, tellEggs, untoldEggs, worn,
+  EGG_POINTS, PET_PRICES, canCare, dress, eggsOpen, feed, growGoal, hatch, hearEggs, pay, petStatus, play, tellEggs, unheardEgg, untoldEggs, worn,
   type CareResult, type Stage,
 } from '../engine/pets';
 import { g, type Gender } from '../engine/phrases';
+import { sfx } from '../services/sfx';
 import { back, current, go, home, updateProfile, useProfile } from '../state/store';
 import { Big, Card, Screen, TopBar, Txt } from '../ui/kit';
 import { OUTFITS, type OutfitItem } from '../engine/content/outfits';
@@ -70,6 +71,13 @@ export function NewEggCard({ gender, maxW }: { gender: Gender; maxW?: number }) 
   const rot = useWobble();
   const egg = PETS[Math.max(0, eggsOpen(p.pets.points) - 1)];
   const see = () => { updateProfile((pp) => tellEggs(pp.pets)); go({ name: 'pets' }); };
+  // a soft chime once per new egg (not each time the card shows), after the end-of-game sound
+  useEffect(() => {
+    if (!unheardEgg(p.pets)) return;
+    updateProfile((pp) => hearEggs(pp.pets));
+    const tm = setTimeout(() => sfx('egg'), 900);
+    return () => clearTimeout(tm);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Card color="#FFF8E1" style={{ flexDirection: ROW, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: s(12), paddingVertical: s(8), maxWidth: maxW }}>
       <View testID="new-egg" style={{ flexDirection: ROW, alignItems: 'center', gap: s(12) }}>
@@ -275,6 +283,8 @@ function Hatching({ id, size: S, onDone }: { id: string; size: number; onDone: (
     const at = (f: number, fn: () => void) => setTimeout(fn, f * ms);
     const timers = [
       at(0.375, () => setCrack(1)), at(0.43, () => setCrack(2)), at(0.48, () => setCrack(3)),
+      // two little cracks just before the shell splits, then a "pip-pip" as the baby pops out
+      at(0.52, () => sfx('hatch')),
       at(0.536, () => { if (!reduced) { spawn(pet.spark, S / 2, S - eh / 2, 10, 0.6); spawn(['✨'], S / 2, S - eh / 2, 6, 0.5); } }),
     ];
     const anim = Animated.timing(h, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: native });
@@ -451,7 +461,8 @@ export function PetScreen({ id }: { id: string }) {
     let r = 'none';
     updateProfile((pp) => { r = dress(pp.wallet, pp.pets, id, item); });
     if (r === 'stars') { setNoStars(true); return; }
-    if (r === 'bought' || r === 'on') { setBubble(null); setAct({ kind: 'wear', n: Date.now(), item }); }
+    // only buying is celebrated; put back on, the thing just floats back onto the pet (owner, 2 Dec 2026)
+    if (r === 'bought') { setBubble(null); setAct({ kind: 'wear', n: Date.now(), item }); }
   };
   const onDone = (kind: PetAct['kind']) => {
     if (kind === 'grow') { setAct(null); setGrew(true); return; }
@@ -556,6 +567,8 @@ export function PetScreen({ id }: { id: string }) {
 function GrewOverlay({ pet, stage, gender, onClose }: { pet: PetInfo; stage: Stage; gender: Gender; onClose: () => void }) {
   const pal = usePalette();
   const { s, short, landscape } = useLayout();
+  // all grown up (its clothes are open now): a gentle chime as the card comes
+  useEffect(() => { if (stage === 2) sfx('grown'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View testID="grew" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(36,48,74,0.55)', alignItems: 'center', justifyContent: 'center' }}>
       <Card color={pet.color} style={{ flexDirection: landscape ? ROW : 'column', alignItems: 'center', gap: s(10), paddingHorizontal: s(24) }}>

@@ -1,12 +1,15 @@
 /* A pet on its little stage: always alive (breathing, a look around, a hop, a tilt, a sparkle now and then, a shadow
    on the floor), a different reaction to every tap, and the food, toy, growing and dressing performances. Each stage has
    its own picture (baby, young, grown); growing swaps them in a flash. Motions are keyframes on one timeline (0..1) per
-   act, in units of the stage size. Silent: no sound, and no text while anything moves (request of 1 Dec 2026). */
+   act, in units of the stage size. Only soft sounds, and only when something happens to the pet (eating, a toy, a thing
+   to wear, growing, a laugh when tickled; owner, 2 Dec 2026); no text while anything moves (1 Dec 2026). */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Platform, Pressable, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Path, Polyline } from 'react-native-svg';
+import { LAUGHS, laughLength, type Laugh } from '../engine/content/laughs';
 import { PET, type TapMove, type ToyMove } from '../engine/content/pets';
 import type { Stage } from '../engine/pets';
+import { petLaugh, sfx } from '../services/sfx';
 import { Clothes, clothesAnchor } from './Clothes';
 import { ART, artOf, stageArt, type Art, type SpriteKind } from './petArt';
 import { useSettings } from './theme';
@@ -25,6 +28,7 @@ interface ItemMotion { kind: 'food' | 'toy'; x?: Keys; y?: Keys; r?: Keys; s?: K
 interface Motion {
   d: number; x?: Keys; y?: Keys; r?: Keys; sx?: Keys; sy?: Keys; glow?: Keys; flash?: Keys; swap?: Keys;
   item?: ItemMotion; sparks?: Spark[]; orbit?: { n: number; emoji: string; r: number; from: number; to: number }; grow?: [Stage, Stage];
+  sounds?: { at: number; play: () => void }[];
 }
 
 /** A little dance between `from` and `to` on the timeline. */
@@ -45,43 +49,26 @@ const TAP: Record<TapMove, Motion> = {
   squish: { d: 1000, sy: K([0, 1], [0.25, 0.62], [0.55, 0.62], [0.7, 1.12], [0.85, 0.95], [1, 1]), sx: K([0, 1], [0.25, 1.15], [0.55, 1.15], [0.7, 0.94], [0.85, 1.02], [1, 1]), y: K([0, 0], [0.7, -0.05], [0.85, 0], [1, 0]), sparks: [{ at: 0.7 }] },
 };
 
-/** Fast back-and-forth values: n swings of ±v between `from` and `to` on the timeline, settling at 0. */
-const shake = (v: number, n: number, from = 0, to = 1): Keys => {
-  const pts: [number, number][] = [[0, 0], [from, 0]];
-  for (let i = 1; i <= n; i++) pts.push([from + ((to - from) * i) / (n + 1), i % 2 ? v : -v]);
-  return K(...pts, [to, 0], ...(to < 1 ? [[1, 0] as [number, number]] : []));
-};
-/** The same around 1, for scales. */
-const shake1 = (v: number, n: number, from = 0, to = 1): Keys => { const [ts, vs] = shake(v, n, from, to); return [ts, vs.map((x) => 1 + x)]; };
-const laugh = (at: number, kind: string[], n = 3, from: [number, number] = [0.05, -0.3]): Spark => ({ at, kind, n, from });
-/** Tickled (Home's box of pets): a short laugh, each pet its own way. */
-const GIGGLE: Record<string, Motion> = {
-  // the dragon snorts little puffs between giggles
-  bobo: { d: 1300, sy: shake1(0.08, 8, 0, 0.8), r: shake(6, 6, 0, 0.8), y: K([0, 0], [0.8, 0], [0.9, -0.08], [1, 0]), sparks: [laugh(0.15, ['💨'], 2, [0.2, -0.25]), laugh(0.4, ['😆', '💨']), laugh(0.85, ['💜'], 2)] },
-  // the bunny thumps three quick hops, ears flapping
-  mimi: { d: 1200, y: K([0, 0], [0.12, -0.12], [0.24, 0], [0.36, -0.12], [0.48, 0], [0.6, -0.12], [0.72, 0], [1, 0]), r: shake(10, 7, 0, 0.75), sparks: [laugh(0.2, ['😂', '💗']), laugh(0.6, ['💗'], 2)] },
-  // the penguin leans back and waddles side to side
-  pingo: { d: 1300, r: K([0, 0], [0.15, -14], [0.3, 10], [0.45, -14], [0.6, 10], [0.75, -8], [1, 0]), x: K([0, 0], [0.15, -0.04], [0.3, 0.04], [0.45, -0.04], [0.6, 0.04], [0.75, -0.02], [1, 0]), sparks: [laugh(0.2, ['😄', '❄️']), laugh(0.65, ['❄️'], 2)] },
-  // the fox rolls over on its back, legs kicking
-  fifi: { d: 1400, r: K([0, 0], [0.2, -75], [0.3, -65], [0.4, -78], [0.5, -65], [0.6, -78], [0.8, 0], [1, 0]), y: K([0, 0], [0.2, 0.06], [0.6, 0.06], [0.8, -0.06], [1, 0]), sparks: [laugh(0.3, ['🤭', '✨']), laugh(0.55, ['😆'], 2)] },
-  // the unicorn rears up and bounces with laughter
-  luna: { d: 1300, r: K([0, 0], [0.15, 16], [0.6, 16], [0.75, -4], [1, 0]), y: K([0, 0], [0.15, -0.06], [0.3, -0.02], [0.45, -0.07], [0.6, -0.02], [0.75, 0], [1, 0]), sparks: [laugh(0.25, ['🤣', '🌈']), laugh(0.6, ['✨'], 3)] },
-  // the whale bounces and sprays happy drops
-  splash: { d: 1300, sy: K([0, 1], [0.1, 0.85], [0.25, 1.08], [0.4, 0.85], [0.55, 1.08], [0.7, 0.9], [0.85, 1.02], [1, 1]), sx: K([0, 1], [0.1, 1.1], [0.25, 0.95], [0.4, 1.1], [0.55, 0.95], [0.7, 1.06], [1, 1]), sparks: [laugh(0.25, ['💦', '💧'], 4, [0, -0.45]), laugh(0.5, ['😂'], 2), laugh(0.55, ['bubble'], 3, [0, -0.45])] },
-  // the phoenix flutters up and shakes with laughter
-  sunny: { d: 1300, y: K([0, 0], [0.2, -0.14], [0.8, -0.14], [1, 0]), r: shake(8, 10, 0.1, 0.85), sy: shake1(0.06, 10, 0.1, 0.85), sparks: [laugh(0.3, ['😆', '🔥']), laugh(0.7, ['✨'], 3)] },
-  // the star spins round once, giggling
-  twinkle: { d: 1100, r: K([0, 0], [0.55, 360], [0.65, 352], [0.75, 366], [0.85, 357], [1, 360]), y: K([0, 0], [0.25, -0.1], [0.55, 0], [1, 0]), sparks: [laugh(0.3, ['😄', '⭐']), laugh(0.7, ['✨'], 3)] },
-  // the axolotl wobbles like jelly and blows bubbles
-  bubbles: { d: 1300, sx: shake1(0.12, 8, 0, 0.85), sy: K([0, 1], [0.1, 0.9], [0.2, 1.1], [0.3, 0.9], [0.4, 1.1], [0.5, 0.9], [0.6, 1.1], [0.7, 0.92], [0.85, 1], [1, 1]), sparks: [laugh(0.2, ['bubble'], 4), laugh(0.45, ['😆'], 2), laugh(0.7, ['bubble'], 3)] },
-  // the bear holds its belly and laughs big and slow
-  coco: { d: 1500, sy: K([0, 1], [0.15, 1.08], [0.3, 0.88], [0.45, 1.08], [0.6, 0.88], [0.75, 1.04], [1, 1]), sx: K([0, 1], [0.15, 0.95], [0.3, 1.1], [0.45, 0.95], [0.6, 1.1], [0.75, 0.98], [1, 1]), r: K([0, 0], [0.1, -8], [0.75, -8], [1, 0]), sparks: [laugh(0.3, ['😂', '💛']), laugh(0.6, ['😂'], 2)] },
-  // the owl turns its head this way and that, hooting with laughter
-  oliver: { d: 1300, sx: K([0, 1], [0.12, -1], [0.24, 1], [0.36, -1], [0.48, 1], [0.6, -1], [0.72, 1], [1, 1]), y: K([0, 0], [0.75, 0], [0.85, -0.07], [1, 0]), sparks: [laugh(0.3, ['🤭', '⭐']), laugh(0.7, ['⭐'], 2)] },
-  // the turtle ducks into a squish, shakes, and pops back up
-  tiko: { d: 1400, sy: K([0, 1], [0.15, 0.7], [0.65, 0.7], [0.75, 1.12], [0.88, 0.96], [1, 1]), sx: K([0, 1], [0.15, 1.12], [0.65, 1.12], [0.75, 0.95], [1, 1]), x: shake(0.03, 8, 0.15, 0.65), sparks: [laugh(0.4, ['😆', '🍃']), laugh(0.78, ['🍃'], 2)] },
-  // the alpaca sways and hops a happy giggle dance
-  fluffy: { d: 1400, r: K([0, 0], [0.15, 10], [0.35, -10], [0.55, 10], [0.75, -10], [1, 0]), y: K([0, 0], [0.15, -0.06], [0.25, 0], [0.35, -0.06], [0.45, 0], [0.55, -0.06], [0.65, 0], [1, 0]), sparks: [laugh(0.25, ['🤣', '💕']), laugh(0.6, ['🎵', '💕'])] },
+/** Tickled (Home's carton): the baby laughs its own laugh (content/laughs.ts), its body bouncing with every "ha" and
+    leaning back while it laughs. */
+const laughMotion = (id: string, l: Laugh): Motion => {
+  const D = laughLength(l);
+  const f = (sec: number) => Math.min(0.99, sec / D);
+  const { lean, hop, squash, rock, jelly = 0 } = l.style;
+  const y: [number, number][] = [[0, 0]], sy: [number, number][] = [[0, 1]], sx: [number, number][] = [[0, 1]], r: [number, number][] = [[0, 0]];
+  l.has.forEach(([at, dur], i) => {
+    const a = f(at), m = f(at + dur * 0.35), b = f(at + dur);
+    // squashed as the "ha" starts, up and stretched in its middle, down again at its end
+    y.push([a, 0], [m, -hop], [b, 0]);
+    sy.push([a, 1 - squash], [m, 1 + squash * 0.5], [b, 1]);
+    sx.push([a, 1 + squash * 0.6 + jelly], [m, 1 - squash * 0.3 - jelly], [b, 1]);
+    r.push([m, lean + (i % 2 ? rock : -rock)], [b, lean]);
+  });
+  if (l.snort) sy.push([f(l.snort), 0.94], [f(l.snort + 0.1), 1]);
+  return {
+    d: D * 1000, y: K(...y, [1, 0]), sy: K(...sy, [1, 1]), sx: K(...sx, [1, 1]), r: K(...r, [1, 0]),
+    sounds: [{ at: 0, play: () => petLaugh(id) }],
+  };
 };
 
 /** Where the mouth is, per stage (from the stage's middle): a baby sits low in its shell, a grown pet is tall. */
@@ -91,6 +78,8 @@ const feedMotion = (stage: Stage): Motion => {
   const [mx, my] = MOUTH[stage];
   return {
     d: 2900,
+    // three soft bites, with the three bites below
+    sounds: [{ at: 0.45, play: () => sfx('munch') }],
     item: {
       kind: 'food',
       x: K([0, 0.6], [0.1, 0.6], [0.34, mx], [1, mx]),
@@ -185,6 +174,8 @@ const TOY: Record<ToyMove, Motion> = {
     stage's, it lands with a squash, stars burst all around and confetti falls, then happy bounces. */
 const growMotion = (from: Stage, to: Stage): Motion => ({
   d: 3800, grow: [from, to],
+  // a soft rise that opens into its chord with the flash (about 1 s into the sound)
+  sounds: [{ at: 0.19, play: () => sfx('grow') }],
   x: K([0, 0], [0.04, -0.02], [0.08, 0.02], [0.12, -0.02], [0.16, 0.02], [0.2, 0], [1, 0]),
   sy: K([0, 1], [0.2, 0.84], [0.26, 1.12], [0.42, 1], [0.56, 1], [0.62, 0.8], [0.68, 1.06], [0.74, 1], [0.8, 0.92], [0.86, 1.04], [0.92, 1], [1, 1]),
   sx: K([0, 1], [0.2, 1.12], [0.26, 0.9], [0.42, 1], [0.56, 1], [0.62, 1.16], [0.68, 0.96], [0.74, 1], [0.8, 1.06], [0.86, 0.97], [0.92, 1], [1, 1]),
@@ -200,6 +191,7 @@ const growMotion = (from: Stage, to: Stage): Motion => ({
 /** Dressing up: a proud hop and a wiggle as the piece lands, sparkles where it sits. */
 const wearMotion = (from: [number, number]): Motion => ({
   d: 1500,
+  sounds: [{ at: 0.4, play: () => sfx('gift') }],
   y: K([0, 0], [0.2, 0.02], [0.4, -0.14], [0.56, 0], [1, 0]),
   sy: K([0, 1], [0.2, 0.9], [0.4, 1.06], [0.56, 0.92], [0.64, 1.02], [0.7, 1], [1, 1]),
   sx: K([0, 1], [0.2, 1.08], [0.4, 0.96], [0.56, 1.06], [0.64, 0.99], [0.7, 1], [1, 1]),
@@ -411,12 +403,12 @@ export function PetStage({ id, stage, size, act, onDone, tappable = true, shell 
   // a new act from the screen (before the stage effect, so growing starts from the old size)
   useEffect(() => {
     if (!act) return;
-    if (act.kind === 'tickle') { if (!busy.current) run(GIGGLE[id] ?? TAP.wiggle, 'tap'); return; }
+    if (act.kind === 'tickle') { if (!busy.current) run(LAUGHS[id] ? laughMotion(id, LAUGHS[id]) : TAP.wiggle, 'tap'); return; }
     if (act.kind === 'grow') run(growMotion(act.from, act.to), 'grow');
     else if (act.kind === 'wear') {
       const p = clothesAnchor(id, stage, act.item, boxOf(stageArt(id, stage))) ?? { x: size / 2, y: size / 2 };
       run(wearMotion([(p.x - size / 2) / size, (p.y - cy) / size]), 'wear');
-    } else run(act.kind === 'feed' ? feedMotion(stage) : TOY[pet.toyMove], act.kind);
+    } else run(act.kind === 'feed' ? feedMotion(stage) : { ...TOY[pet.toyMove], sounds: [{ at: 0.06, play: () => sfx('gift') }] }, act.kind);
   }, [act?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (!growing.current) stageScale.setValue(STAGE_SCALE[stage]); }, [stage, stageScale]);
@@ -426,10 +418,10 @@ export function PetStage({ id, stage, size, act, onDone, tappable = true, shell 
     if (!motion) return;
     t.setValue(0);
     const d = reduced ? 1 : motion.d;
-    const timers = reduced ? [] : (motion.sparks ?? []).map((sp) => setTimeout(() => {
+    const timers = [...(reduced ? [] : (motion.sparks ?? []).map((sp) => setTimeout(() => {
       const [fx, fy] = sp.from ?? [0, -0.2];
       spawn(sp.kind ?? pet.spark, size / 2 + fx * size, cy + fy * size, sp.n ?? 6, sp.ring ? 0.5 : 0.45, { ring: sp.ring, fall: sp.fall });
-    }, sp.at * d));
+    }, sp.at * d))), ...(motion.sounds ?? []).map((sd) => setTimeout(sd.play, sd.at * d))];
     const anims: Animated.CompositeAnimation[] = [Animated.timing(t, { toValue: 1, duration: d, easing: Easing.linear, useNativeDriver: native })];
     if (motion.grow) {
       // the new size comes with the flash

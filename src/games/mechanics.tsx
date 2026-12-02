@@ -226,7 +226,14 @@ export function Hop(p: MechProps) {
   const stone = n > 4 ? 50 : 62;
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'space-evenly' }}>
-      <Pressable onPress={p.replay} testID="replay-visual"><Card style={{ alignItems: 'center' }}><Text style={{ fontSize: s(80) }}>{it.show?.emoji}</Text></Card></Pressable>
+      {it.show?.text ? (
+        // the word to read: nothing to hear (owner, 2 Dec 2026)
+        <Card style={{ alignItems: 'center', paddingHorizontal: s(24) }}>
+          <View testID="hop-word"><Txt font="read" size={syl.length <= 2 ? 60 : syl.length <= 4 ? 50 : 40}>{it.show.text}</Txt></View>
+        </Card>
+      ) : (
+        <Pressable onPress={p.replay} testID="replay-visual"><Card style={{ alignItems: 'center' }}><Text style={{ fontSize: s(80) }}>{it.show?.emoji}</Text></Card></Pressable>
+      )}
       <View style={{ flexDirection: ROW, alignItems: 'flex-end', gap: s(6), minHeight: s(110), backgroundColor: '#BDE7FF', borderRadius: s(30), padding: s(12), borderWidth: s(3), borderColor: pal.line }} testID="pond">
         <Text style={{ fontSize: s(44), opacity: frog < 0 ? 1 : 0.25 }}>🐸</Text>
         {Array.from({ length: n }, (_, i) => (

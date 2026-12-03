@@ -9,9 +9,10 @@ import { Sprite } from '../ui/PetStage';
 import { EggIcon, NewEggCard, PetBox, PointsPill } from './Pets';
 import { FONT, ROW, useLayout, usePalette } from '../ui/theme';
 import { RATE, onSpeechInfo, say, speechInfo } from '../services/speech';
-import { PETS, PET_SAY } from '../engine/content/pets';
+import { PETS } from '../engine/content/pets';
 import { eggsOpen, petStatus, untoldEggs } from '../engine/pets';
-import { APP_NAME, BUTZ, BUTZ_BABIES, BUTZ_CALLS, BUTZ_FUN, SAY, g, type Gender, type Trick } from '../engine/phrases';
+import { APP_NAME, BUTZ, g, type Gender, type Trick } from '../engine/phrases';
+import { P, T } from '../ui/i18n';
 
 export const AVATARS = ['🦊', '🐻', '🐼', '🐯', '🐰', '🐸', '🦄', '🐧', '🐶', '🐱', '🦁', '🐨'];
 
@@ -22,11 +23,7 @@ function NoVoiceBanner() {
   if (!info.checked || info.hebrew) return null;
   return (
     <Card color="#FFF3C4" style={{ marginHorizontal: s(14), marginTop: s(6) }}>
-      <Txt size={15} font="uiMed" center={false}>
-        {`🔈 להורים: לא נמצא במכשיר קול עברי, ולכן ${BUTZ} לא יכול לדבר. ` +
-          'iPhone/iPad: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← עברית. ' +
-          'Android: הגדרות ← טקסט לדיבור ← Google ← התקנת קול עברית. במחשב: פתחו ב-Edge.'}
-      </Txt>
+      <Txt size={15} font="uiMed" center={false}>{T.noVoice(P.BUTZ)}</Txt>
     </Card>
   );
 }
@@ -39,7 +36,7 @@ function FirstEgg() {
   const egg = PETS.find((pet) => petStatus(p.pets, pet.id) === 'egg');
   if (!egg) return null;
   return (
-    <Pressable testID="home-egg" accessibilityLabel={PET_SAY.egg} onPress={() => go({ name: 'pets' })}>
+    <Pressable testID="home-egg" accessibilityLabel={P.PET_SAY.egg} onPress={() => go({ name: 'pets' })}>
       <Sprite id={egg.id} kind="egg" size={s(90)} />
     </Pressable>
   );
@@ -64,24 +61,24 @@ export function Home() {
   const tapButz = () => {
     const my = ++taps.current;
     if (hasPets) {
-      let k = Math.floor(Math.random() * BUTZ_BABIES.length);
-      if (k === lastLine.current) k = (k + 1) % BUTZ_BABIES.length;
+      let k = Math.floor(Math.random() * P.BUTZ_BABIES.length);
+      if (k === lastLine.current) k = (k + 1) % P.BUTZ_BABIES.length;
       lastLine.current = k;
-      const line = BUTZ_BABIES[k];
-      const call = Math.random() < 0.5 ? BUTZ_CALLS[Math.floor(Math.random() * BUTZ_CALLS.length)] : null;
+      const line = P.BUTZ_BABIES[k];
+      const call = Math.random() < 0.5 ? P.BUTZ_CALLS[Math.floor(Math.random() * P.BUTZ_CALLS.length)] : null;
       setTrick({ kind: line.trick, n: Date.now() });
       say(line.text, { rate: RATE.talk }).then(() => { if (call && my === taps.current) say(call.text, { rate: call.rate }); });
       return;
     }
-    const k = my === 1 ? -1 : Math.floor(Math.random() * (BUTZ_FUN.length + 1)) - 1;
-    if (k < 0) { setTrick(null); say(g(SAY.homeHelp, p.gender)); return; }
-    const f = BUTZ_FUN[k];
+    const k = my === 1 ? -1 : Math.floor(Math.random() * (P.BUTZ_FUN.length + 1)) - 1;
+    if (k < 0) { setTrick(null); say(g(P.SAY.homeHelp, p.gender)); return; }
+    const f = P.BUTZ_FUN[k];
     setTrick({ kind: f.trick, n: Date.now() });
     say(f.text, { rate: f.rate });
   };
   const butzSize = Math.min(s(170), short * 0.34);
   const butz = (size: number, nearPets: boolean) => (
-    <Pressable testID="help" accessibilityRole="button" accessibilityLabel="הסבר" onPress={tapButz}>
+    <Pressable testID="help" accessibilityRole="button" accessibilityLabel={T.explain} onPress={tapButz}>
       {/* next to the carton he leans over it and looks down at the babies */}
       <Butz size={size} mood="happy" trick={trick ?? undefined} {...(nearPets ? { lean: -8, gaze: [-6, 7] as [number, number], toward: -1 as const } : {})} />
     </Pressable>
@@ -91,7 +88,7 @@ export function Home() {
       <View style={{ flexDirection: ROW, alignItems: 'center', justifyContent: 'space-between', gap: s(8), padding: s(12) }}>
         {/* a long name gives way, so the high score, the stars and the parents button always fit */}
         <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(8), flexShrink: 1 }}>
-          <View testID="avatar" accessibilityLabel={p.name} style={{ width: s(50), height: s(50), borderRadius: s(25), backgroundColor: pal.card, alignItems: 'center', justifyContent: 'center' }}>
+          <View testID="avatar" accessibilityLabel={p.name} style={{ width: s(50), height: s(50), alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: s(28) }}>{p.avatar}</Text>
           </View>
           <Txt size={24} font="uiHeavy" lines={1} style={{ flexShrink: 1 }}>{p.name}</Txt>
@@ -101,8 +98,8 @@ export function Home() {
           <PointsPill n={p.pets.points} />
           <StarPill n={p.wallet.stars} />
           {/* top-left: the parents area, behind a multiplication question */}
-          <Pressable testID="nav-parent" accessibilityRole="button" accessibilityLabel="בקרת הורים" onPress={() => go({ name: 'gate' })}
-            style={{ width: s(48), height: s(48), borderRadius: s(24), alignItems: 'center', justifyContent: 'center', backgroundColor: pal.card, opacity: 0.85 }}>
+          <Pressable testID="nav-parent" accessibilityRole="button" accessibilityLabel={T.parents} onPress={() => go({ name: 'gate' })}
+            style={{ width: s(48), height: s(48), alignItems: 'center', justifyContent: 'center', opacity: 0.85 }}>
             <Text style={{ fontSize: s(26) }}>⚙️</Text>
           </Pressable>
         </View>
@@ -124,9 +121,9 @@ export function Home() {
         </View>
         {/* the pets button right under the game button (owner, 1 Dec 2026) */}
         <View style={{ alignItems: 'center', gap: s(14) }}>
-          <Big label="מִשְׂחָק" emoji="🎮" size="xl" color={pal.green} onPress={() => go({ name: 'map' })} testID="nav-map" glow style={{ width: bigW }} h={petsH || undefined} />
+          <Big label={T.game} emoji="🎮" size="xl" color={pal.green} onPress={() => go({ name: 'map' })} testID="nav-map" glow style={{ width: bigW }} h={petsH || undefined} />
           <View onLayout={(e) => setPetsH(Math.round(e.nativeEvent.layout.height))}>
-            <Big label={PET_SAY.home} icon={<EggIcon size={s(54)} wobble={eggWaiting} />} size="xl" color={pal.purple} onPress={() => go({ name: 'pets' })} testID="nav-pets" glow={eggWaiting} style={{ width: bigW }} />
+            <Big label={P.PET_SAY.home} icon={<EggIcon size={s(54)} wobble={eggWaiting} />} size="xl" color={pal.purple} onPress={() => go({ name: 'pets' })} testID="nav-pets" glow={eggWaiting} style={{ width: bigW }} />
           </View>
         </View>
       </ScrollView>

@@ -10,7 +10,11 @@ import { NotoSerifHebrew_700Bold } from '@expo-google-fonts/noto-serif-hebrew/70
 import { Rubik_500Medium } from '@expo-google-fonts/rubik/500Medium';
 import { Rubik_700Bold } from '@expo-google-fonts/rubik/700Bold';
 import { Rubik_800ExtraBold } from '@expo-google-fonts/rubik/800ExtraBold';
-import { getState, go, hydrate, useRoute, useStore } from './src/state/store';
+import { Andika_400Regular } from '@expo-google-fonts/andika/400Regular';
+import { Andika_700Bold } from '@expo-google-fonts/andika/700Bold';
+import { current, getState, go, hydrate, useRoute, useStore } from './src/state/store';
+import { LANG, setLang } from './src/ui/i18n';
+import { langOf } from './src/engine/pack';
 import { initSpeech, stopSpeech } from './src/services/speech';
 import { initAudio } from './src/services/sfx';
 import { initBackButton } from './src/services/backButton';
@@ -47,8 +51,11 @@ function Router() {
 }
 
 export default function App() {
-  const [fonts, fontError] = useFonts({ NotoSansHebrew_500Medium, NotoSansHebrew_700Bold, NotoSerifHebrew_700Bold, Rubik_500Medium, Rubik_700Bold, Rubik_800ExtraBold, DanaYad: require('./assets/fonts/DanaYadAlefAlefAlef-Normal.otf') });
+  const [fonts, fontError] = useFonts({ NotoSansHebrew_500Medium, NotoSansHebrew_700Bold, NotoSerifHebrew_700Bold, Rubik_500Medium, Rubik_700Bold, Rubik_800ExtraBold, Andika_400Regular, Andika_700Bold, DanaYad: require('./assets/fonts/DanaYadAlefAlefAlef-Normal.otf') });
   const [ready, setReady] = useState(false);
+  // the child's language (parents area): set before anything is drawn, and every screen is drawn again when it changes
+  const lang = useStore(() => { const p = current(); return p ? langOf(p) : 'he'; });
+  if (lang !== LANG) setLang(lang);
   useEffect(() => {
     initAudio();
     initSpeech();
@@ -60,8 +67,8 @@ export default function App() {
   if (!loaded) return null;
   return (
     <SafeAreaProvider>
-      {/* Layout is forced LTR so ROW = 'row-reverse' always lays out right-to-left, whatever the device locale. */}
-      <View style={{ flex: 1, direction: 'ltr' }}>
+      {/* Layout is forced LTR so ROW ('row-reverse' in Hebrew, 'row' in English) lays out the same whatever the device locale. */}
+      <View key={lang} style={{ flex: 1, direction: 'ltr' }}>
         <StatusBar style="dark" />
         <Router />
       </View>

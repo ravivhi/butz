@@ -9,6 +9,7 @@ import { NOTEBOOK } from '../engine/content/stickers';
 import type { Gender } from '../engine/phrases';
 import { DEFAULT_SPINE } from '../engine/curriculum';
 import { knownUnits } from '../engine/gating';
+import { langOf, type Lang } from '../engine/pack';
 import { setSfxEnabled } from '../services/sfx';
 import { setSpeechRate } from '../services/speech';
 
@@ -43,6 +44,12 @@ export interface Profile {
   playMs?: Record<string, number>;
   /** Pets: points (a game won without a mistake), eggs, food, toys and growth (src/engine/pets.ts). */
   pets: PetsState;
+  /** The language the child plays in, set in the parents area (Hebrew until a parent chooses English). Stars, points
+      and pets are shared; `learner` is the Hebrew progress, `learnerEn` the English one. */
+  lang?: Lang;
+  learnerEn?: Learner;
+  /** Games a parent locked: not in the games list. */
+  locked?: string[];
 }
 
 export type Route =
@@ -111,6 +118,9 @@ function migrate(p: Profile): Profile {
     learner: { ...p.learner, seen: p.learner.seen ?? {} },
     playMs: p.playMs ?? {},
     pets: p.pets ?? newPets(),
+    lang: langOf(p),
+    learnerEn: p.learnerEn ? { ...p.learnerEn, seen: p.learnerEn.seen ?? {} } : newLearner(),
+    locked: p.locked ?? [],
   };
 }
 
@@ -131,7 +141,19 @@ export async function hydrate(): Promise<void> {
 
 export const current = (): Profile | undefined => state.profiles.find((p) => p.id === state.currentId);
 export function useProfile(): Profile | undefined { return useStore(() => current()); }
-export const knownFor = (p: Profile) => knownUnits(p.learner, p.school);
+/** The progress of the language the child plays in now. */
+export const learnerOf = (p: Profile): Learner => (langOf(p) === 'en' ? (p.learnerEn ??= newLearner()) : p.learner);
+export const knownFor = (p: Profile) => knownUnits(learnerOf(p), langOf(p) === 'he' ? p.school : []);
+export const isLocked = (p: Profile, game: string): boolean => !!p.locked?.includes(game);
+
+/** The parents area: the language the child plays in. */
+export function setLanguage(lang: Lang): void {
+  updateProfile((p) => { p.lang = lang; });
+}
+/** The parents area: lock or unlock a game. */
+export function toggleLock(game: string): void {
+  updateProfile((p) => { p.locked = isLocked(p, game) ? p.locked!.filter((g) => g !== game) : [...(p.locked ?? []), game]; });
+}
 
 /** Mutate the current profile and persist. */
 export function updateProfile(fn: (p: Profile) => void): void {
@@ -160,6 +182,7 @@ export function createProfile(name: string, avatar: string, gender: Gender, scho
     id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36),
     name: name.replace(/[<>]/g, '').trim().slice(0, 24), avatar, gender, createdAt: Date.now(),
     learner: newLearner(), wallet: newWallet(gender), settings: { ...DEFAULT_SETTINGS }, school, spine: DEFAULT_SPINE, audioBad: [], sessions: [], pets: newPets(),
+    lang: 'he', learnerEn: newLearner(), locked: [],
   };
   state.profiles.push(p);
   state.currentId = p.id;

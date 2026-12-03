@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FONT, ROW, useLayout, usePalette, useSettings } from './theme';
+import { DIR, FONT, ROW, START, useLayout, usePalette, useSettings } from './theme';
+import { T } from './i18n';
 import { say } from '../services/speech';
 
 const native = Platform.OS !== 'web';
@@ -11,7 +12,7 @@ export function Txt({ children, size = 20, font = 'ui', color, style, center = t
   const { t } = useLayout();
   const pal = usePalette();
   return (
-    <Text numberOfLines={lines} style={[{ fontFamily: FONT[font], fontSize: t(size), color: color ?? pal.ink, textAlign: center ? 'center' : 'right', writingDirection: 'rtl', lineHeight: t(size) * (font.startsWith('read') || font === 'serif' ? 1.6 : 1.25) }, style]}>
+    <Text numberOfLines={lines} style={[{ fontFamily: FONT[font], fontSize: t(size), color: color ?? pal.ink, textAlign: center ? 'center' : START, writingDirection: DIR, lineHeight: t(size) * (font.startsWith('read') || font === 'serif' ? (DIR === 'rtl' ? 1.6 : 1.35) : 1.25) }, style]}>
       {children}
     </Text>
   );
@@ -102,12 +103,12 @@ export function WiggleRound({ emoji, label, onPress, attention = false, size = 5
 
 /** 👂 "explain" button: instructions are spoken only when the child asks (never automatically). */
 export function HelpButton({ text, attention = false, size = 56, testID = 'help' }: { text: string | string[]; attention?: boolean; size?: number; testID?: string }) {
-  return <WiggleRound emoji="👂" label="הסבר" size={size} attention={attention} color="#E3F2FD" testID={testID} onPress={() => say(text)} />;
+  return <WiggleRound emoji="👂" label={T.explain} size={size} attention={attention} color="#E3F2FD" testID={testID} onPress={() => say(text)} />;
 }
 
 /** 🔊 "listen" button: the stimulus is played only when the child taps it. Wiggles until the first tap. */
 export function ListenButton({ onPress, attention = true, size = 56, testID = 'replay' }: { onPress: () => void; attention?: boolean; size?: number; testID?: string }) {
-  return <WiggleRound emoji="🔊" label="הקשבה" size={size} attention={attention} testID={testID} onPress={onPress} />;
+  return <WiggleRound emoji="🔊" label={T.listen} size={size} attention={attention} testID={testID} onPress={onPress} />;
 }
 
 export function Tile({ text, emoji, label, state = 'idle', onPress, size = 110, font = 'read', color, testID, wide, emojiScale = 0.5 }: {
@@ -145,7 +146,7 @@ export function Tile({ text, emoji, label, state = 'idle', onPress, size = 110, 
         style={{ minWidth: S * (wide ? 1.5 : 1), height: S, paddingHorizontal: s(10), borderRadius: s(22), backgroundColor: bg, borderWidth: s(state === 'hint' ? 6 : 3), borderColor: border, alignItems: 'center', justifyContent: 'center',
           shadowColor: pal.line, shadowOffset: { width: 0, height: s(4) }, shadowOpacity: 1, shadowRadius: 0, elevation: 4 }}>
         {emoji ? <Text style={{ fontSize: S * emojiScale }}>{emoji}</Text> : null}
-        {text ? <Text style={{ fontFamily: FONT[font], fontSize: t(size * (text.replace(/[\u0591-\u05C7\u25CC]/g, '').length > 3 ? 0.32 : 0.46)), color: fg, writingDirection: 'rtl', textAlign: 'center' }}>{text}</Text> : null}
+        {text ? <Text style={{ fontFamily: FONT[font], fontSize: t(size * (text.replace(/[\u0591-\u05C7\u25CC]/g, '').length > 3 ? 0.32 : 0.46)), color: fg, writingDirection: DIR, textAlign: 'center' }}>{text}</Text> : null}
       </Pressable>
     </Animated.View>
   );
@@ -161,8 +162,8 @@ export function Screen({ children, bg, testID }: { children: ReactNode; bg?: str
   );
 }
 
-/** Top bar: close/back on the right (RTL start), stars on the left, optional middle content. */
-export function TopBar({ onClose, closeEmoji = '✖️', stars, children, closeLabel = 'סגירה' }: { onClose?: () => void; closeEmoji?: string; stars?: number; children?: ReactNode; closeLabel?: string }) {
+/** Top bar: close/back at the start side (right in Hebrew, left in English), stars at the end, optional middle content. */
+export function TopBar({ onClose, closeEmoji = '✖️', stars, children, closeLabel = T.close }: { onClose?: () => void; closeEmoji?: string; stars?: number; children?: ReactNode; closeLabel?: string }) {
   const { s } = useLayout();
   return (
     <View style={{ flexDirection: ROW, alignItems: 'center', paddingHorizontal: s(12), paddingVertical: s(8), gap: s(10) }}>

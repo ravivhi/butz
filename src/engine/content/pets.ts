@@ -1,6 +1,6 @@
 /* The pets (חַיּוֹת הַמַּחְמָד): 13 collectible pets, each with its egg, favourite food and favourite toy, and the short
    lines of the pets area. Art: assets/pets/{egg,pet,food,toy}-<id>.png, cut from docs/pets/board.png by
-   scripts/cut-pets.py. The pets area is silent and uses as few words as possible (request of 1 Dec 2026): one or
+   scripts/cut-pets.py (a new pet: docs/pets/HOW-TO-MAKE-PETS.md). The pets area is silent and uses as few words as possible (request of 1 Dec 2026): one or
    two words per button, no text during an animation, never hunger, sadness or "must". Lines said to the child are
    [boy, girl]; lines that depend on the pet's gender come as { m, f }. Pure TypeScript. */
 import type { G2 } from '../phrases.ts';

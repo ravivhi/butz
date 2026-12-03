@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const FAKE_SPEECH = `(() => {
   const spoken = []; window.__spoken = spoken;
-  const voices = [{ name: 'Fake Hebrew', lang: 'he-IL', voiceURI: 'fake-he', localService: true, default: false }];
+  const voices = [{ name: 'Fake Hebrew', lang: 'he-IL', voiceURI: 'fake-he', localService: true, default: false }, { name: 'Fake English', lang: 'en-US', voiceURI: 'fake-en', localService: true, default: false }];
   const fake = { speaking: false, pending: false, paused: false, onvoiceschanged: null, getVoices: () => voices,
     addEventListener() {}, removeEventListener() {}, cancel() {}, pause() {}, resume() {},
     speak(u) { spoken.push(u.text); setTimeout(() => { u.onstart && u.onstart({}); setTimeout(() => u.onend && u.onend({}), 4); }, 4); } };
@@ -68,17 +68,21 @@ async function answer(page: Page, s: Snap, wrong = false) {
   switch (it.game) {
     // balloons bob all the time, so Playwright's "stable element" wait would never end
     case 'balloonPop': for (const t of it.targets!) await page.getByTestId('cell-' + t).first().click({ force: true, timeout: 8000 }); return;
-    case 'memoryMatch':
-      // matched cards are disabled; a pair tapped while two cards were still turning over is tried again
-      for (const o of it.options.filter((x) => x.startsWith('L:'))) {
-        const card = page.getByTestId('card-' + o).first();
+    case 'memoryMatch': {
+      // a pair is two cards of one letter (Hebrew print/cursive, English capital/small); matched cards are disabled, and a
+      // pair tapped while two cards were still turning over is tried again
+      const pairs = new Map<string, string[]>();
+      for (const o of it.options) pairs.set(o.slice(2), [...(pairs.get(o.slice(2)) ?? []), o]);
+      for (const [a, b] of pairs.values()) {
+        const card = page.getByTestId('card-' + a).first();
         for (let t = 0; t < 3 && !(await card.isDisabled({ timeout: 500 }).catch(() => true)); t++) {
-          await tap(page, 'card-' + o);
-          await tap(page, 'card-P:' + o.slice(2));
+          await tap(page, 'card-' + a);
+          await tap(page, 'card-' + b);
           await expect(card).toBeDisabled({ timeout: 1500 }).catch(() => page.waitForTimeout(1200));
         }
       }
       return;
+    }
     case 'letterTrace': await trace(page, it.trace!); return;
     case 'wordBakery': for (const b of it.sequence!) await tap(page, 'blk-' + b); return;
     case 'syllableHop': {
@@ -166,10 +170,15 @@ test('first run: gender first, starting check, a game from the map, a point, hat
   await expect(page.getByTestId('map')).toBeVisible();
   await tap(page, 'game-syllableHop');
   await playUntil(page, 'session-end');
-  const said = await spoken(page);
+  let said = await spoken(page);
   // Silent by default: no instruction, stimulus, praise or end-of-activity line is read unless the child taps.
   const chatter = ['הַקְשִׁיבִי', 'גְּעִי', 'כָּל הַכָּבוֹד', 'יֹפִי', 'סִיַּמְנוּ', 'אֵיזוֹ הַרְפַתְקָה', 'אֲנִי בּוּטְס'].map(N);
   expect(said.filter((t) => chatter.some((c) => t.includes(c)))).toEqual([]);
+  // tapping Butz explains the stars and the points (no 👂 button on this screen)
+  await expect(page.getByTestId('session-end').getByText('👂')).toHaveCount(0);
+  await tap(page, 'help');
+  await expect.poll(async () => (await spoken(page)).join(' ')).toContain(N('כָּל מִשְׂחָק נוֹתֵן כּוֹכָבִים'));
+  said = await spoken(page);
   // a game won without a mistake: stars and a point (the high score); the first egg waits on Home
   expect(await stars(page)).toBeGreaterThanOrEqual(10 + 2);
   await expect(page.getByTestId('session-points')).toBeVisible();
@@ -668,4 +677,185 @@ test('the 🏠 button always goes home, also after too few stars sent the child 
   await expect(page.getByTestId('home')).toBeVisible();
   expect(await screens()).toBe('home');
   expect(errors).toEqual([]);
+});
+
+/* ------------------------------------------------------------------ the English version (owner, 3 Dec 2026) */
+
+/** A child who already played in Hebrew: a few stars, points and pets (no starting check to sit through). */
+async function seeded(page: Page, extra: Record<string, unknown> = {}, speech = FAKE_SPEECH) {
+  await page.addInitScript(speech);
+  await page.addInitScript((p) => { if (!localStorage.getItem('butz:v1')) localStorage.setItem('butz:v1', JSON.stringify({ v: 1, profiles: [p], currentId: 'p1' })); }, {
+    id: 'p1', name: 'Noa', avatar: '🐼', gender: 'girl', createdAt: Date.now(), sessions: [], school: [], audioBad: [],
+    learner: { skills: { 'L.mem': { status: 'practising', how: 'placement', introducedAt: 1, att: [], okItems: [], box: 0, due: null, masteredAt: null } }, recent: [], placementDone: true, seen: {}, levels: {}, picks: {} },
+    pets: { points: 12, told: 2, heard: 2, pets: { bobo: { stage: 1, fed: 1, played: 0 } } }, ...extra,
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(() => { (window as any).__butz.getState().profiles[0].wallet.stars = 30; });
+}
+const EN_GAMES = ['balloonPop', 'letterTrace', 'memoryMatch', 'missingLetter', 'wordBakery', 'storyDetective', 'storyPuzzle'];
+
+test('English: the parent chooses English; the whole app turns English, left to right; every game plays; stars, points and pets stay', async ({ page }) => {
+  test.setTimeout(900_000);
+  const errors = trackErrors(page);
+  await seeded(page);
+  await expect(page.getByTestId('nav-map')).toContainText(N('מִשְׂחָק'));
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  await expect(page.getByTestId('lang-he')).toHaveAttribute('aria-selected', 'true');
+  await tap(page, 'lang-en');
+  await expect(page.getByTestId('parent')).toContainText('Parent control');
+  await expect(page.getByTestId('today')).toContainText('min');
+  // the parents area lists the English games: no Syllable Hop
+  for (const id of EN_GAMES) await expect(page.getByTestId('pg-' + id)).toHaveCount(1);
+  await expect(page.getByTestId('pg-syllableHop')).toHaveCount(0);
+  await tap(page, 'close');
+  await expect(page.getByTestId('nav-map')).toContainText('Play');
+  await expect(page.getByTestId('nav-pets')).toContainText('Pets');
+  // left to right: the child's name at the left, the parents button at the right
+  const avatar = (await page.getByTestId('avatar').boundingBox())!, gear = (await page.getByTestId('nav-parent').boundingBox())!;
+  expect(avatar.x).toBeLessThan(gear.x);
+  // Butz talks English (next to the pets' carton: one of his baby lines), his name said like "boots"; tap his head
+  const head = (await page.getByTestId('help').first().boundingBox())!;
+  await page.mouse.click(head.x + head.width / 2, head.y + head.height * 0.12);
+  await expect.poll(async () => (await spoken(page)).length).toBeGreaterThan(0);
+  const said = (await spoken(page)).join(' ');
+  expect(said).toMatch(/[a-z]/);
+  expect(said).not.toMatch(/[\u0590-\u05FF]/);
+  expect(said).not.toContain('Butz');
+  // the same stars, points and pets
+  await expect(page.getByTestId('points')).toContainText('12');
+  expect(await stars(page)).toBe(30);
+  await tap(page, 'nav-pets');
+  await expect(page.getByTestId('pet-card-bobo')).toContainText('Bobo');
+  await tap(page, 'close');
+  // the games list in English, and every game plays
+  await tap(page, 'nav-map');
+  const games = await page.locator('[data-testid^="game-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(5)));
+  expect(games).toEqual(EN_GAMES);
+  await expect(page.getByTestId('game-balloonPop')).toContainText('Letter Balloons');
+  for (const g of games) {
+    await page.evaluate(() => (window as any).__butz.go({ name: 'map' }));
+    await tap(page, 'game-' + g);
+    await expect(page.getByTestId('play')).toBeVisible();
+    if (g === 'memoryMatch') await expect(page.getByTestId('instruction')).toContainText('capital letter');
+    await playUntil(page, 'session-end');
+    if (g === games[0]) {
+      // the end of a game: tapping Butz explains, in English (no 👂 button)
+      await expect(page.getByTestId('session-end').getByText('👂')).toHaveCount(0);
+      await tap(page, 'help');
+      await expect.poll(async () => (await spoken(page)).join(' ')).toContain('Every game gives stars');
+      await expect(page.getByTestId('again')).toContainText('More!');
+    }
+    await tap(page, 'home-btn');
+  }
+  const p = (await state(page)).profiles[0];
+  expect(p.lang).toBe('en');
+  // English progress is its own; the Hebrew progress is untouched
+  expect(Object.keys(p.learnerEn.skills)).toEqual(expect.arrayContaining(['L.s', 'WRITE', 'COMP.read', 'COMP.seq']));
+  expect(Object.keys(p.learner.skills)).toEqual(['L.mem']);
+  expect(await stars(page)).toBeGreaterThan(30);
+  // and back to Hebrew: the same stars and points, Hebrew again
+  const now = await stars(page);
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  await tap(page, 'lang-he');
+  await tap(page, 'close');
+  await expect(page.getByTestId('nav-map')).toContainText(N('מִשְׂחָק'));
+  expect(await stars(page)).toBe(now);
+  expect(errors).toEqual([]);
+});
+
+test('English writing: the capital, then the small letter, along strokes written top-down and left to right; balloons and pairs match capitals with small letters', async ({ page }) => {
+  const errors = trackErrors(page);
+  await seeded(page, { lang: 'en' });
+  await freePlay(page, 'letterTrace');
+  await expect(page.getByTestId('go')).toContainText('Let\'s play!');
+  await tap(page, 'pick-b');
+  await tap(page, 'go');
+  await expect(page.getByTestId('script-upper')).toBeVisible();
+  const s0 = await snap(page);
+  expect(s0.item!.id).toBe('tr:upper:b');
+  // B: the first stroke is pulled down from the top line
+  const [first] = s0.item!.trace!;
+  expect(first[0].y).toBeLessThan(first[first.length - 1].y);
+  // writing it from the bottom up does nothing: the checkpoints come in writing order
+  await trace(page, [[...first].reverse()]);
+  expect((await snap(page)).key).toBe(s0.key);
+  await trace(page, s0.item!.trace!);
+  await expect.poll(async () => (await snap(page)).item?.id).toBe('tr:lower:b');
+  await expect(page.getByTestId('script-lower')).toBeVisible();
+  await playUntil(page, 'session-end');
+  const current = () => page.evaluate(() => { const g = (window as any).__butzGame; return g?.phase === 'play' ? g.item : null; });
+  // balloons: a capital on top, small letters on the balloons
+  await freePlay(page, 'balloonPop');
+  await tap(page, 'pick-q');
+  await tap(page, 'go');
+  if (await visible(page, 'try')) await tap(page, 'try');
+  await expect.poll(async () => (await current())?.game).toBe('balloonPop');
+  await expect(page.getByTestId('replay-visual')).toContainText('Q');
+  const pop = await current();
+  expect(pop.targets.map((t: string) => pop.options.find((o: any) => o.id === t).text)).toEqual(pop.targets.map(() => 'q'));
+  await playUntil(page, 'session-end');
+  // pairs: every card has one partner, its capital or small letter
+  await freePlay(page, 'memoryMatch');
+  await expect.poll(async () => (await current())?.game).toBe('memoryMatch');
+  const mem = await current();
+  for (const o of mem.options) expect(mem.options.filter((x: any) => x.text.toLowerCase() === o.text.toLowerCase()).length).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('locks: a locked game leaves the games list in both languages; the last open game cannot be locked', async ({ page }) => {
+  const errors = trackErrors(page);
+  await seeded(page);
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  await tap(page, 'lock-balloonPop');
+  await expect(page.getByTestId('lock-balloonPop')).toHaveAttribute('aria-checked', 'true');
+  await page.evaluate(() => (window as any).__butz.go({ name: 'map' }));
+  await expect(page.getByTestId('game-letterTrace')).toBeVisible();
+  await expect(page.getByTestId('game-balloonPop')).toHaveCount(0);
+  // a locked game cannot be opened another way either
+  await page.evaluate(() => (window as any).__butz.go({ name: 'play', game: 'balloonPop' }));
+  await expect(page.getByTestId('map')).toBeVisible();
+  // lock all but one: the last open game's lock is off limits
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  for (const g of ['letterTrace', 'memoryMatch', 'missingLetter', 'wordBakery', 'syllableHop', 'storyDetective']) await tap(page, 'lock-' + g);
+  await expect(page.getByTestId('lock-storyPuzzle')).toBeDisabled();
+  await tap(page, 'lang-en');
+  await expect(page.getByTestId('lock-storyPuzzle')).toBeDisabled();
+  await page.evaluate(() => (window as any).__butz.go({ name: 'map' }));
+  const games = await page.locator('[data-testid^="game-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(5)));
+  expect(games).toEqual(['storyPuzzle']);
+  // unlocked again: back in the list
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  await tap(page, 'lock-memoryMatch');
+  await page.evaluate(() => (window as any).__butz.go({ name: 'map' }));
+  await expect(page.getByTestId('game-memoryMatch')).toBeVisible();
+  expect((await state(page)).profiles[0].locked.sort()).toEqual(['balloonPop', 'letterTrace', 'missingLetter', 'storyDetective', 'syllableHop', 'wordBakery']);
+  expect(errors).toEqual([]);
+});
+
+/* ------------------------------------------------------------------ sound on Android phones (owner, 3 Dec 2026) */
+
+test('sounds: once the child taps, every effect plays through one Web Audio context, not through <audio> elements', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__webAudio = 0;
+    w.__mediaPlays = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    // the one-sample silent sound that opens the output is not counted
+    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...a: any[]) { if ((this.buffer?.length ?? 0) > 1) w.__webAudio++; return (start as any).apply(this, a); };
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { w.__mediaPlays.push(this.src); return Promise.resolve(); };
+  });
+  await seeded(page);
+  await page.waitForTimeout(1500);
+  await freePlay(page, 'memoryMatch');
+  await playUntil(page, 'session-end');
+  expect(await page.evaluate(() => (window as any).__webAudio)).toBeGreaterThan(3);
+  expect(await page.evaluate(() => (window as any).__mediaPlays)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('speech: on a device with no voices at all (some Xiaomi phones) the parents\' note shows at once, with the way to add one', async ({ page }) => {
+  await seeded(page, {}, FAKE_SPEECH.replace('getVoices: () => voices', 'getVoices: () => []'));
+  await expect(page.getByText('Xiaomi', { exact: false })).toBeVisible({ timeout: 6000 });
 });

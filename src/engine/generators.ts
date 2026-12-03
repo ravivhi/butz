@@ -27,11 +27,13 @@ export interface Gap { at: number; options: Option[]; answer: string }
 export type Guide = 'full' | 'dots' | 'ghost';
 export interface Item {
   id: string;            // content key, also the audio-check key
+  /** an English word item's word (missingLetter, wordBakery) */
+  enWord?: { id: string; text: string; syl: string[] };
   skill: string;         // skill credited (R-S2)
   game: GameId;
   level?: Level;         // hidden difficulty the item was made at
   say?: string[];        // spoken stimulus (replayable)
-  show?: { text?: string; emoji?: string; parts?: string[]; letter?: string; before?: string; after?: string; clusters?: string[]; script?: 'print' | 'cursive' };
+  show?: { text?: string; emoji?: string; parts?: string[]; letter?: string; before?: string; after?: string; clusters?: string[]; script?: 'print' | 'cursive' | 'upper' | 'lower' };
   options: Option[];
   answer?: string;       // option id
   accept?: string[];     // any of these option ids is correct
@@ -49,9 +51,10 @@ export interface Item {
   questions?: Item[];
   puzzle?: Item;
   word?: Word;
-  /** letterTrace: stroke paths (300×300 board), checkpoints per stroke, how much guide is drawn, print or cursive,
-      and the two guide lines (top, baseline). */
-  trace?: { strokes: string[]; points: Pt[][]; guide: Guide; script: 'print' | 'cursive'; lines: [number, number] };
+  /** letterTrace: stroke paths (300×300 board), checkpoints per stroke, how much guide is drawn, the script (Hebrew
+      print or cursive, English capital or small letter), the guide lines (Hebrew: top and baseline; English: top,
+      middle, baseline, tail line) and the solid one. */
+  trace?: { strokes: string[]; points: Pt[][]; guide: Guide; script: 'print' | 'cursive' | 'upper' | 'lower'; lines: number[]; base?: number };
 }
 
 export interface GenCtx { learner: Learner; known: Known; rng: Rng; fewerChoices: boolean; audioBad: Set<string> }
@@ -67,7 +70,7 @@ export function levelOf(spec: ActivitySpec, ctx: GenCtx): Level {
 const byLevel = <T>(xs: readonly T[], L: Level): T => xs[L - 1];
 
 /** Targets for n items: ≈60% the focus (80% when teaching it), the rest weighted towards weaker units. */
-function mixTargets(pool: string[], focus: string | undefined, n: number, ctx: GenCtx, prefix: string, share = 0.6): string[] {
+export function mixTargets(pool: string[], focus: string | undefined, n: number, ctx: GenCtx, prefix: string, share = 0.6): string[] {
   if (!pool.length) return [];
   const out: string[] = [];
   const weight = (id: string) => 1.2 - (accuracy(ctx.learner.skills[prefix + id]) ?? 0.5);
@@ -134,7 +137,7 @@ export const DEMO_FEATURE: Record<string, Item['demo']> = {
 };
 
 /** Least recently shown first (never shown = first); ties in random order. Keeps content from repeating (R-H11). */
-function byFreshness<T>(items: T[], key: (t: T) => string, ctx: GenCtx): T[] {
+export function byFreshness<T>(items: T[], key: (t: T) => string, ctx: GenCtx): T[] {
   const seen = ctx.learner.seen ?? {};
   return ctx.rng.shuffle(items).sort((a, b) => (seen[key(a)] ?? 0) - (seen[key(b)] ?? 0));
 }

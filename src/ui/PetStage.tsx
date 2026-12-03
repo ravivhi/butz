@@ -13,6 +13,7 @@ import { petLaugh, sfx } from '../services/sfx';
 import { Clothes, clothesAnchor } from './Clothes';
 import { ART, artOf, stageArt, type Art, type SpriteKind } from './petArt';
 import { useSettings } from './theme';
+import { P } from './i18n';
 
 const native = Platform.OS !== 'web';
 /** How big each stage is: baby, young, grown. */
@@ -543,7 +544,7 @@ export function PetStage({ id, stage, size, act, onDone, tappable = true, shell 
   // only shown (a card, Home): no button of its own, so a tap reaches the button around it
   if (!tappable) return <View testID={testID} pointerEvents="none" style={{ width: size, height: size }}>{body}</View>;
   return (
-    <Pressable onPress={onTap} testID={testID} accessibilityRole="button" accessibilityLabel={pet.name} style={{ width: size, height: size }}>
+    <Pressable onPress={onTap} testID={testID} accessibilityRole="button" accessibilityLabel={P.petName(pet.id)} style={{ width: size, height: size }}>
       {body}
     </Pressable>
   );

@@ -4,6 +4,7 @@
   "type": "module",
   "main": "index.ts",
   "dependencies": {
+    "@expo-google-fonts/andika": "^0.4.1",
     "@expo-google-fonts/noto-sans-hebrew": "^0.4.1",
     "@expo-google-fonts/noto-serif-hebrew": "^0.4.2",
     "@expo-google-fonts/rubik": "^0.4.2",
@@ -36,11 +37,12 @@
     "web": "expo start --web",
     "test": "node --no-warnings --test --test-reporter=spec \"src/engine/**/*.test.ts\"",
     "validate": "node --no-warnings scripts/validate-content.ts",
+    "check:pets": "node --no-warnings scripts/check-pets.ts",
     "audio": "node --no-warnings scripts/make-audio.ts",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export -p web && node scripts/make-sw.mjs dist",
     "e2e": "npm run build:web && playwright test",
-    "check": "npm run validate && npm test && npm run typecheck"
+    "check": "npm run validate && npm run check:pets && npm test && npm run typecheck"
   },
   "private": true
 }

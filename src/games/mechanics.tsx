@@ -6,13 +6,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Platform, Pressable, ScrollView, Text, View, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { Item, Option } from '../engine/generators';
-import { speakSyllable } from '../engine/generators';
-import { LETTERS, analyzeWord, textWords } from '../engine/hebrew';
-import { canRead, type Known } from '../engine/gating';
+import type { Known } from '../engine/gating';
 import { storySentences, type Story } from '../engine/content/stories';
 import { pointsPath, type Pt } from '../engine/strokes';
 import { Big, Card, Tile, Txt, type TileState } from '../ui/kit';
-import { FONT, ROW, useLayout, usePalette, useSettings } from '../ui/theme';
+import { DIR, FONT, ROW, START, useLayout, usePalette, useSettings } from '../ui/theme';
+import { P, T } from '../ui/i18n';
 import { RATE, say, stopSpeech } from '../services/speech';
 import { sfx } from '../services/sfx';
 
@@ -31,7 +30,9 @@ export interface MechProps {
 }
 
 const isRight = (it: Item, id: string) => id === it.answer || !!it.accept?.includes(id);
-const letterIdByChar = (ch: string) => LETTERS.find((l) => l.char === ch || l.base === ch)?.id ?? ch;
+/** Forward and back arrows follow the reading direction. */
+const forward = () => (DIR === 'rtl' ? '⬅️' : '➡️');
+const backward = () => (DIR === 'rtl' ? '➡️' : '⬅️');
 
 /** Emoji pictures made of several emoji (a sentence picture) get smaller glyphs so the tile stays a tile. */
 function picScale(emoji?: string): { emojiScale: number; wide: boolean } {
@@ -76,7 +77,7 @@ function Options({ it, help, easy, highlight, onPick, solved, size, wrongIds }: 
 export function Bakery(p: MechProps) {
   const it = p.item;
   const pal = usePalette();
-  const { s, t, w } = useLayout();
+  const { s, t, w, landscape } = useLayout();
   const [placed, setPlaced] = useState<Option[]>([]);
   const [bounce, setBounce] = useState<string | null>(null);
   const placedRef = useRef<Option[]>([]);
@@ -93,28 +94,32 @@ export function Bakery(p: MechProps) {
       const np = [...cur, o];
       placedRef.current = np;
       setPlaced(np);
-      if (p.auto) say(speakSyllable(o.text!), { rate: RATE.stimulus });
+      if (p.auto) say(P.speakSyllable(o.text!), { rate: RATE.stimulus });
       if (np.length === seq.length) setTimeout(() => p.onRight(), 350);
     } else {
       setBounce(o.id);
       setTimeout(() => setBounce(null), 500);
-      p.onWrong(o.text, (it.word?.syl ?? []).map(speakSyllable));
+      p.onWrong(o.text, (it.word?.syl ?? it.enWord?.syl ?? []).map(P.speakSyllable));
     }
   };
-  // long words: narrower tray slots so six syllables still fit on a phone
-  const slotW = Math.min(s(80), (w - s(90)) / seq.length - s(6));
+  // long words: narrower tray slots so six syllables still fit on a phone; on a wide screen the picture sits beside the
+  // tray (the blocks stay on screen under a two-line instruction)
+  const side = landscape ? s(200) : 0;
+  const slotW = Math.min(s(80), (w - s(90) - side) / seq.length - s(6));
   const blk = it.options.length > 8 ? 78 : 92;
   const slotFont = t(seq.length > 5 ? 22 : seq.length > 4 ? 26 : 32);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'space-evenly' }}>
-      <Pressable onPress={p.replay} testID="replay-visual"><Card style={{ alignItems: 'center' }}><Text style={{ fontSize: s(74) }}>{it.show?.emoji}</Text></Card></Pressable>
-      <View style={{ flexDirection: ROW, flexWrap: 'wrap', justifyContent: 'center', gap: s(6), alignItems: 'center', maxWidth: w - s(16) }} testID="tray">
-        <Text style={{ fontSize: s(40) }}>🧁</Text>
-        {seq.map((_, i) => (
-          <View key={i} style={{ minWidth: slotW, height: s(70), borderRadius: s(14), borderWidth: s(3), borderStyle: placed[i] ? 'solid' : 'dashed', borderColor: pal.line, backgroundColor: placed[i] ? '#FFD7A8' : 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: s(4) }}>
-            <Text style={{ fontFamily: FONT.read, fontSize: slotFont, color: pal.ink }}>{placed[i]?.text ?? ''}</Text>
-          </View>
-        ))}
+      <View style={{ flexDirection: landscape ? ROW : 'column', alignItems: 'center', gap: s(16) }}>
+        <Pressable onPress={p.replay} testID="replay-visual"><Card style={{ alignItems: 'center' }}><Text style={{ fontSize: s(74) }}>{it.show?.emoji}</Text></Card></Pressable>
+        <View style={{ flexDirection: ROW, flexWrap: 'wrap', justifyContent: 'center', gap: s(6), alignItems: 'center', maxWidth: w - s(16) - side }} testID="tray">
+          <Text style={{ fontSize: s(40) }}>🧁</Text>
+          {seq.map((_, i) => (
+            <View key={i} style={{ minWidth: slotW, height: s(70), borderRadius: s(14), borderWidth: s(3), borderStyle: placed[i] ? 'solid' : 'dashed', borderColor: pal.line, backgroundColor: placed[i] ? '#FFD7A8' : 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: s(4) }}>
+              <Text style={{ fontFamily: FONT.read, fontSize: slotFont, color: pal.ink }}>{placed[i]?.text ?? ''}</Text>
+            </View>
+          ))}
+        </View>
       </View>
       <View style={{ flexDirection: ROW, flexWrap: 'wrap', justifyContent: 'center', gap: s(12), paddingHorizontal: s(8) }}>
         {it.options.map((o) => (
@@ -208,7 +213,7 @@ export function Hop(p: MechProps) {
     if (busy || n === 0) return;
     setBusy(true);
     const right = n === it.count;
-    const parts = syl.map(speakSyllable);
+    const parts = syl.map(P.speakSyllable);
     for (let i = 0; i < n; i++) {
       setFrog(i);
       if (right) setShown(i);
@@ -252,7 +257,7 @@ export function Hop(p: MechProps) {
       <View style={{ flexDirection: ROW, gap: s(14) }}>
         <Big emoji="➕" color={pal.teal} size="m" onPress={() => !busy && setN((x) => Math.min(MAX_STONES, x + 1))} testID="stone-add" />
         <Big emoji="➖" color={pal.soft} size="m" onPress={() => !busy && setN((x) => Math.max(0, x - 1))} testID="stone-remove" />
-        <Big emoji="🐸" label="קְפֹץ!" color={pal.green} size="m" disabled={n === 0 || busy} onPress={jump} testID="jump" />
+        <Big emoji="🐸" label={T.jump} color={pal.green} size="m" disabled={n === 0 || busy} onPress={jump} testID="jump" />
       </View>
     </View>
   );
@@ -269,14 +274,14 @@ function StoryText({ story, hl = -1, onSentence, reading, known, size }: { story
   const { s, t } = useLayout();
   const hard = useMemo(() => {
     const out = new Set<string>();
-    if (reading) for (const w of storySentences(story).flatMap((x) => textWords(x))) if (!canRead(analyzeWord(w).units, known)) out.add(w);
+    if (reading) for (const w of storySentences(story).flatMap((x) => P.textWords(x))) if (!P.canReadWord(w, known)) out.add(w);
     return out;
   }, [story, reading, known]);
   let k = 0;
   return (
     <View style={{ gap: s(12) }}>
       {story.paragraphs.map((para, pi) => (
-        <Text key={pi} style={{ fontFamily: FONT.read, fontSize: t(size), lineHeight: t(size) * 1.8, color: pal.ink, writingDirection: 'rtl', textAlign: 'right' }}>
+        <Text key={pi} style={{ fontFamily: FONT.read, fontSize: t(size), lineHeight: t(size) * 1.8, color: pal.ink, writingDirection: DIR, textAlign: START }}>
           {para.map((sent) => {
             const i = k++;
             const toks = sent.split(' ');
@@ -284,7 +289,7 @@ function StoryText({ story, hl = -1, onSentence, reading, known, size }: { story
               <Text key={i} testID={'sent-' + i} onPress={onSentence ? () => onSentence(i) : undefined} style={hl === i ? { backgroundColor: '#FFE7B8' } : undefined}>
                 {reading
                   ? toks.map((tok, j) => {
-                    const clean = textWords(tok)[0] ?? '';
+                    const clean = P.textWords(tok)[0] ?? '';
                     const tap = !!clean && hard.has(clean);
                     return (
                       <Text key={j} onPress={tap ? () => say(clean, { rate: RATE.stimulus }) : undefined}>
@@ -319,7 +324,7 @@ export function StoryRead(p: MechProps) {
         </ScrollView>
       </Card>
       <View style={{ flexDirection: ROW, gap: s(14), alignItems: 'center' }}>
-        <Big label="קָרָאתִי!" emoji="⬅️" color={pal.green} size="m" onPress={() => { stop(); p.onNext(); }} testID="story-done" />
+        <Big label={T.readIt} emoji={forward()} color={pal.green} size="m" onPress={() => { stop(); p.onNext(); }} testID="story-done" />
       </View>
     </View>
   );
@@ -352,14 +357,14 @@ function WithStory({ story, known, children }: { story: Story; known: Known; chi
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1, display: open ? 'none' : 'flex', gap: s(8) }}>
         <View style={{ flexDirection: ROW, justifyContent: 'flex-start' }}>
-          <Big emoji="📖" label="לַסִּפּוּר" color={pal.purple} size="s" onPress={() => setOpen(true)} testID="story-open" />
+          <Big emoji="📖" label={T.toStory} color={pal.purple} size="s" onPress={() => setOpen(true)} testID="story-open" />
         </View>
         <View style={{ flex: 1 }}>{children}</View>
       </View>
       {open ? (
         <View style={{ flex: 1, gap: s(8), alignItems: 'center' }}>
           {text}
-          <Big emoji="➡️" label="חֲזָרָה" color={pal.green} size="m" onPress={() => setOpen(false)} testID="story-close" />
+          <Big emoji={backward()} label={T.backToGame} color={pal.green} size="m" onPress={() => setOpen(false)} testID="story-close" />
         </View>
       ) : null}
     </View>
@@ -377,7 +382,7 @@ function Answer({ o, state, onPress }: { o: Option; state: TileState; onPress: (
       style={{ flexDirection: ROW, alignItems: 'center', gap: s(12), minHeight: s(64), paddingHorizontal: s(16), paddingVertical: s(8), borderRadius: s(18), borderWidth: s(state === 'hint' ? 5 : 3), borderColor: border, backgroundColor: bg,
         opacity: state === 'off' || state === 'dim' ? pal.dim : 1 }}>
       {o.emoji ? <Text style={{ fontSize: s(34) }}>{o.emoji}</Text> : null}
-      <Text style={{ flex: 1, fontFamily: FONT.read, fontSize: t(26), color: state === 'right' ? '#FFFFFF' : pal.ink, writingDirection: 'rtl', textAlign: 'right' }}>{o.label}</Text>
+      <Text style={{ flex: 1, fontFamily: FONT.read, fontSize: t(26), color: state === 'right' ? '#FFFFFF' : pal.ink, writingDirection: DIR, textAlign: START }}>{o.label}</Text>
     </Pressable>
   );
 }
@@ -439,7 +444,7 @@ export function StoryOrder(p: MechProps) {
     }
   };
   const row = { flexDirection: ROW, alignItems: 'center' as const, gap: s(10), minHeight: s(54), paddingHorizontal: s(12), paddingVertical: s(6), borderRadius: s(14), borderWidth: s(3) };
-  const sentence = (x: string, color = pal.ink) => <Text style={{ flex: 1, fontFamily: FONT.read, fontSize: t(22), color, writingDirection: 'rtl', textAlign: 'right' }}>{x}</Text>;
+  const sentence = (x: string, color = pal.ink) => <Text style={{ flex: 1, fontFamily: FONT.read, fontSize: t(22), color, writingDirection: DIR, textAlign: START }}>{x}</Text>;
   return (
     <WithStory story={it.story!} known={p.known}>
       <ScrollView contentContainerStyle={{ alignItems: 'center', gap: s(10), paddingBottom: s(70) }}>
@@ -494,7 +499,7 @@ function Balloon({ o, state, size, onPress, i }: { o: Option; state: 'idle' | 'p
     <Animated.View style={{ alignItems: 'center', opacity: pop, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [-s(6), s(6)] }) }, { translateX: shake.interpolate({ inputRange: [-1, 1], outputRange: [-10, 10] }) }, { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }] }}>
       <Pressable testID={'cell-' + o.id} accessibilityRole="button" accessibilityLabel={o.text} disabled={state === 'popped'} onPress={onPress}
         style={{ width: size, height: size * 1.18, borderRadius: size / 2, backgroundColor: o.color ?? pal.red, borderWidth: s(state === 'hint' ? 6 : 3), borderColor: state === 'hint' ? pal.glow : pal.line, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontFamily: cursive ? FONT.cursive : FONT.read, fontSize: fs, lineHeight: fs * 1.3, color: '#FFFFFF', writingDirection: 'rtl', textAlign: 'center' }}>{o.text}</Text>
+        <Text style={{ fontFamily: cursive ? FONT.cursive : FONT.read, fontSize: fs, lineHeight: fs * 1.3, color: '#FFFFFF', writingDirection: DIR, textAlign: 'center' }}>{o.text}</Text>
         <View style={{ position: 'absolute', top: size * 0.16, left: size * 0.2, width: size * 0.16, height: size * 0.26, borderRadius: size, backgroundColor: 'rgba(255,255,255,0.45)' }} />
       </Pressable>
       <View style={{ width: s(2), height: s(16), backgroundColor: pal.line }} />
@@ -523,7 +528,7 @@ export function Balloons(p: MechProps) {
     } else {
       setBad(o.id);
       setTimeout(() => setBad(null), 500);
-      p.onWrong(letterIdByChar(o.text ?? ''));
+      p.onWrong(P.letterIdByChar(o.text ?? ''));
     }
   };
   const glow = p.help >= 2 ? it.targets!.filter((x) => !found.has(x)) : p.help === 1 ? it.targets!.filter((x) => !found.has(x)).slice(0, 1) : [];
@@ -532,7 +537,7 @@ export function Balloons(p: MechProps) {
       <Pressable onPress={p.replay} testID="replay-visual" style={{ flexDirection: ROW, alignItems: 'center', gap: s(12) }}>
         <Text style={{ fontSize: s(40) }}>🎈</Text>
         <Card style={{ paddingVertical: 0, paddingHorizontal: s(20) }}><Txt font="read" size={50}>{it.show?.letter}</Txt></Card>
-        <Txt size={20} font="uiHeavy" color={pal.soft}>{`➜ ✍️  ${found.size}/${it.targets!.length}`}</Txt>
+        <Txt size={20} font="uiHeavy" color={pal.soft}>{`➜ ${DIR === 'rtl' ? '✍️' : 'abc'}  ${found.size}/${it.targets!.length}`}</Txt>
       </Pressable>
       <View style={{ flexDirection: ROW, flexWrap: 'wrap', width: cols * (size + s(18)), justifyContent: 'center', columnGap: s(16), rowGap: s(4) }}>
         {it.options.map((o, i) => (
@@ -597,10 +602,10 @@ export function Memory(p: MechProps) {
           const up = open.includes(o.id) || matched.has(o.id) || peek;
           const done = matched.has(o.id);
           return (
-            <Pressable key={o.id} testID={'card-' + o.id} accessibilityRole="button" accessibilityLabel={up ? o.text ?? o.say : 'קלף'} onPress={() => tap(o)} disabled={done}
+            <Pressable key={o.id} testID={'card-' + o.id} accessibilityRole="button" accessibilityLabel={up ? o.text ?? o.say : T.card} onPress={() => tap(o)} disabled={done}
               style={{ width: cell, height: cell, borderRadius: s(18), borderWidth: s(done ? 5 : 3), borderColor: done ? pal.good : pal.line, backgroundColor: up ? (done ? '#E9FBEF' : pal.card) : pal.purple, alignItems: 'center', justifyContent: 'center',
                 shadowColor: pal.line, shadowOffset: { width: 0, height: s(4) }, shadowOpacity: 1, shadowRadius: 0, elevation: 4 }}>
-              {up ? (o.text ? <Text style={{ fontFamily: o.font === 'cursive' ? FONT.cursive : FONT.read, fontSize: cell * (o.font === 'cursive' ? 0.7 : o.text.length === 1 ? 0.62 : 0.48) * textScale, color: pal.ink, writingDirection: 'rtl' }}>{o.text}</Text> : <Text style={{ fontSize: cell * 0.55 }}>{o.emoji}</Text>)
+              {up ? (o.text ? <Text style={{ fontFamily: o.font === 'cursive' ? FONT.cursive : FONT.read, fontSize: cell * (o.font === 'cursive' ? 0.7 : o.text.length === 1 ? 0.62 : 0.48) * textScale, color: pal.ink, writingDirection: DIR }}>{o.text}</Text> : <Text style={{ fontSize: cell * 0.55 }}>{o.emoji}</Text>)
                 : <Text style={{ fontSize: cell * 0.4 }}>⭐</Text>}
             </Pressable>
           );
@@ -721,7 +726,7 @@ export function Trace(p: MechProps) {
             ) : <Txt font="read" size={48}>{it.show?.letter}</Txt>}
           </Card>
           <View testID={'script-' + tr.script} style={{ backgroundColor: cursive ? '#EFE6FF' : '#E3F2FD', borderRadius: s(12), paddingHorizontal: s(10), paddingVertical: s(4) }}>
-            <Txt size={20} font="read" color={ink}>{cursive ? '✍️ כְּתָב' : '🔤 דְּפוּס'}</Txt>
+            <Txt size={20} font="read" color={ink}>{T.script[tr.script]}</Txt>
           </View>
         </Pressable>
         <View style={{ flexDirection: ROW, gap: s(10) }}>
@@ -734,8 +739,13 @@ export function Trace(p: MechProps) {
         <View pointerEvents="none">
           <Svg width={size} height={size} viewBox={`0 0 ${BOARD} ${BOARD}`}>
             <Rect x={0} y={0} width={BOARD} height={BOARD} fill="#FFFFFF" />
-            <Line x1={14} y1={tr.lines[0]} x2={286} y2={tr.lines[0]} stroke="#C9D3E6" strokeWidth={2} strokeDasharray="8 8" />
-            <Line x1={14} y1={tr.lines[1]} x2={286} y2={tr.lines[1]} stroke={cursive ? '#9FB0D0' : '#C9D3E6'} strokeWidth={cursive ? 3 : 2} strokeDasharray={cursive ? undefined : '8 8'} />
+            {tr.lines.map((y, k) => {
+              // Hebrew cursive and the English baseline are solid; the other guide lines are dashed (English: the middle
+              // line a little stronger, the tail line lighter)
+              const solid = (cursive && k === 1) || y === tr.base;
+              const color = solid ? '#9FB0D0' : tr.base && k === tr.lines.length - 1 ? '#E1E6F0' : '#C9D3E6';
+              return <Line key={'l' + k} x1={14} y1={y} x2={286} y2={y} stroke={color} strokeWidth={solid ? 3 : 2} strokeDasharray={solid ? undefined : '8 8'} />;
+            })}
             {tr.strokes.map((d, k) => (
               <Path key={'g' + k} d={d} fill="none" strokeLinecap="round" strokeLinejoin="round"
                 stroke={guide === 'dots' ? '#8D9BB8' : guide === 'ghost' ? '#E8ECF4' : '#D9DFEC'} strokeWidth={guide === 'dots' ? 9 : cursive ? 22 : 26} strokeDasharray={guide === 'dots' ? '0.1 17' : undefined} />

@@ -43,6 +43,10 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# the pet art scripts' Python environment, and scripts/add-pet.py's landmark grids (docs/pets/HOW-TO-MAKE-PETS.md)
+.pets-venv/
+docs/pets/grid-*.png
+
 # generated native folders
 /ios
 /android

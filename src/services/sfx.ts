@@ -1,7 +1,9 @@
-/* Sound effects + haptics. Players are created lazily and reused; everything is a no-op when switched off. */
+/* Sound effects + haptics. On the web (the Android app too) Web Audio plays them (webSound.ts); elsewhere, or until
+   it is ready, expo-audio players, created lazily and reused. Everything is a no-op when switched off. */
 import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { initWebSound, playWebSound } from './webSound';
 
 const SOURCES = {
   tap: require('../../assets/sfx/tap.wav'),
@@ -41,15 +43,17 @@ let enabled = true;
 const players: Partial<Record<Sfx, AudioPlayer>> = {};
 
 export function initAudio(): void {
+  if (Platform.OS === 'web') initWebSound(Object.values(SOURCES));
   setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' }).catch(() => undefined);
 }
 export const setSfxEnabled = (on: boolean) => { enabled = on; };
 
 export function sfx(name: Sfx): void {
-  if (enabled) {
+  const volume = name === 'tap' ? 0.4 : 0.8;
+  if (enabled && !(Platform.OS === 'web' && playWebSound(SOURCES[name], volume))) {
     try {
       const p = players[name] ?? (players[name] = createAudioPlayer(SOURCES[name]));
-      p.volume = name === 'tap' ? 0.4 : 0.8;
+      p.volume = volume;
       p.seekTo(0).catch(() => undefined);
       p.play();
     } catch { /* audio unavailable */ }

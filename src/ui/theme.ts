@@ -1,19 +1,33 @@
-/* Visual language: bright, high-contrast option, large targets (SPEC R-G4, §11.3). Layout is RTL via row-reverse. */
+/* Visual language: bright, high-contrast option, large targets (SPEC R-G4, §11.3). Layout is RTL via row-reverse in
+   Hebrew and LTR in English (setDirection, called by i18n.setLang; the app re-mounts when the language changes). */
 import { useWindowDimensions } from 'react-native';
 import { useProfile, DEFAULT_SETTINGS, type Settings } from '../state/store';
 
-export const ROW = 'row-reverse' as const;
+export let ROW: 'row' | 'row-reverse' = 'row-reverse';
+/** Text direction and the side text starts on. */
+export let DIR: 'rtl' | 'ltr' = 'rtl';
+export let START: 'right' | 'left' = 'right';
+
+const HE_READ = { read: 'NotoSansHebrew_700Bold', readMed: 'NotoSansHebrew_500Medium', serif: 'NotoSerifHebrew_700Bold' };
+/** English reading text: Andika (SIL), made for children learning to read: single-storey a and g, as they are written. */
+const EN_READ = { read: 'Andika_700Bold', readMed: 'Andika_400Regular', serif: 'Andika_700Bold' };
 
 export const FONT = {
-  read: 'NotoSansHebrew_700Bold',
-  readMed: 'NotoSansHebrew_500Medium',
-  serif: 'NotoSerifHebrew_700Bold',
+  ...HE_READ,
   ui: 'Rubik_700Bold',
   uiHeavy: 'Rubik_800ExtraBold',
   uiMed: 'Rubik_500Medium',
   /** Hebrew cursive (כְּתָב יָד), Dana Yad by AlefAlefAlef (assets/fonts). Letters only, no nikud. */
   cursive: 'DanaYad',
 };
+
+export function setDirection(lang: 'he' | 'en'): void {
+  const en = lang === 'en';
+  ROW = en ? 'row' : 'row-reverse';
+  DIR = en ? 'ltr' : 'rtl';
+  START = en ? 'left' : 'right';
+  Object.assign(FONT, en ? EN_READ : HE_READ);
+}
 
 const NORMAL = {
   bg: '#FFF6E5', ink: '#24304A', soft: '#6B7A99', card: '#FFFFFF', line: '#24304A',

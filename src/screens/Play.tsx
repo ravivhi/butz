@@ -1,21 +1,21 @@
-/* Play: one game chosen on the map; the end screen (stars, points, the way to the pets); the playful starting check. */
+/* Play: one game chosen on the map; the end screen (stars, points, the way to the pets); the playful starting check
+   (Hebrew only: new children start in Hebrew). */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { GameHost, type SessionResult } from '../games/GameHost';
 import { Mechanic, type HostItem } from '../games/mechanics';
-import { DEFAULT_SPINE, GAME, type GameId } from '../engine/curriculum';
-import { openPlaySpec } from '../engine/planner';
+import { GAME, type GameId } from '../engine/curriculum';
 import { answerPlacement, currentItem, startPlacement, type PlacementState } from '../engine/placement';
 import { STARS } from '../engine/economy';
 import { eggsOpen, untoldEggs } from '../engine/pets';
-import { PET_SAY } from '../engine/content/pets';
 import { EggIcon, NewEggCard } from './Pets';
 import { makeRng } from '../engine/rng';
-import { BUTZ, SAY, g } from '../engine/phrases';
-import { back, home, knownFor, replace, updateProfile, useProfile } from '../state/store';
-import { Big, Burst, Dots, HelpButton, ListenButton, Screen, TopBar, Txt } from '../ui/kit';
+import { SAY, g } from '../engine/phrases';
+import { back, home, isLocked, knownFor, learnerOf, replace, updateProfile, useProfile } from '../state/store';
+import { Big, Burst, Dots, ListenButton, Screen, TopBar, Txt } from '../ui/kit';
 import { Butz } from '../ui/Butz';
 import { ROW, useLayout, usePalette } from '../ui/theme';
+import { P, T } from '../ui/i18n';
 import { RATE, say, stopSpeech } from '../services/speech';
 import { sfx } from '../services/sfx';
 
@@ -24,8 +24,8 @@ export function Play({ game }: { game: string }) {
   const [result, setResult] = useState<SessionResult | null>(null);
   const [run, setRun] = useState(0);
   const plan = useMemo(() => {
-    const spine = p.spine?.length ? p.spine : DEFAULT_SPINE;
-    return GAME[game] ? [openPlaySpec(game as GameId, p.learner, knownFor(p), makeRng(), spine)] : [];
+    const spine = P.lang === 'he' && p.spine?.length ? p.spine : P.spine;
+    return P.GAME[game] && !isLocked(p, game) ? [P.openPlaySpec(game as GameId, learnerOf(p), knownFor(p), makeRng(), spine)] : [];
   }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
   if (Platform.OS === 'web') (globalThis as any).__butzPlan = plan;
   useEffect(() => { if (!plan.length) back(); }, [plan]);
@@ -48,26 +48,26 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
   if (!said.current) {
     said.current = true;
     if (won) sfx('win');
-    if (p.settings.autoSpeak) say(g(!won ? SAY.noPrize : result.early ? SAY.sessionEndEarly : SAY.sessionEnd, p.gender), { rate: RATE.talk });
+    if (p.settings.autoSpeak) say(g(!won ? P.SAY.noPrize : result.early ? P.SAY.sessionEndEarly : P.SAY.sessionEnd, p.gender), { rate: RATE.talk });
   }
   return (
     <Screen testID="session-end">
       <TopBar onClose={home} closeEmoji="🏠" stars={p.wallet.stars} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'space-evenly', padding: s(14) }}>
-        <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(12) }}>
+        {/* tapping Butz explains the stars and the points (owner, 3 Dec 2026: no 👂 button here) */}
+        <Pressable testID="help" accessibilityRole="button" accessibilityLabel={T.explain} onPress={() => say(g(P.SAY.sessionEndHelp, p.gender))}>
           <Butz size={Math.min(s(200), short * 0.4)} mood={won ? 'cheer' : 'happy'} />
-          <HelpButton text={g(SAY.sessionEndHelp, p.gender)} />
-        </View>
+        </Pressable>
         {won ? (
           <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(22) }}>
             <Txt size={44} font="uiHeavy">{`+${result.stars} ⭐`}</Txt>
             {result.points ? <View testID="session-points"><Txt size={44} font="uiHeavy">{`+${result.points} 🏆`}</Txt></View> : null}
           </View>
-        ) : <View testID="no-prize" style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={26} font="read">{g(SAY.noPrize, p.gender)}</Txt></View>}
+        ) : <View testID="no-prize" style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={26} font="read">{g(P.SAY.noPrize, p.gender)}</Txt></View>}
         {newEgg ? <NewEggCard gender={p.gender} /> : null}
         <View style={{ flexDirection: ROW, gap: s(14), flexWrap: 'wrap', justifyContent: 'center' }}>
-          <Big label={PET_SAY.home} icon={<EggIcon size={s(40)} wobble={eggWaiting} />} color={pal.purple} glow={eggWaiting} onPress={() => replace({ name: 'pets' })} testID="end-pets" />
-          <Big label="עוֹד!" emoji="▶️" color={pal.green} onPress={again} testID="again" />
+          <Big label={P.PET_SAY.home} icon={<EggIcon size={s(40)} wobble={eggWaiting} />} color={pal.purple} glow={eggWaiting} onPress={() => replace({ name: 'pets' })} testID="end-pets" />
+          <Big label={T.more} emoji="▶️" color={pal.green} onPress={again} testID="again" />
           <Big emoji="🏠" color={pal.blue} onPress={home} testID="home-btn" />
         </View>
       </View>

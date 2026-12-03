@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
-import { PET, PETS, PET_SAY, type ByPet, type PetInfo } from '../engine/content/pets';
+import { PET, PETS, type ByPet, type PetInfo } from '../engine/content/pets';
 import {
   EGG_POINTS, PET_PRICES, canCare, dress, eggsOpen, feed, growGoal, hatch, hearEggs, pay, petStatus, play, tellEggs, unheardEgg, untoldEggs, worn,
   type CareResult, type Stage,
@@ -20,7 +20,8 @@ import { OUTFITS, type OutfitItem } from '../engine/content/outfits';
 import { ClothesIcon } from '../ui/Clothes';
 import { EggCracks, EggPart, PetStage, Sparks, Sprite, useSparks, type PetAct } from '../ui/PetStage';
 import { ART, STAGE_KIND } from '../ui/petArt';
-import { ROW, useLayout, usePalette, useSettings } from '../ui/theme';
+import { DIR, ROW, useLayout, usePalette, useSettings } from '../ui/theme';
+import { P as PACK, T } from '../ui/i18n';
 
 const native = Platform.OS !== 'web';
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)];
@@ -83,11 +84,11 @@ export function NewEggCard({ gender, maxW }: { gender: Gender; maxW?: number }) 
       <View testID="new-egg" style={{ flexDirection: ROW, alignItems: 'center', gap: s(12) }}>
         <Animated.View style={{ transform: [{ rotate: rot }] }}><Sprite id={egg.id} kind="egg" size={s(64)} /></Animated.View>
         <View style={{ gap: s(2) }}>
-          <Txt size={22} font="read">{PET_SAY.newEgg}</Txt>
-          <Txt size={17} font="read" color={pal.soft}>{g(PET_SAY.newEggFriend, gender)}</Txt>
+          <Txt size={22} font="read">{PACK.PET_SAY.newEgg}</Txt>
+          <Txt size={17} font="read" color={pal.soft}>{g(PACK.PET_SAY.newEggFriend, gender)}</Txt>
         </View>
       </View>
-      <Big label={PET_SAY.see} color={pal.green} size="s" glow onPress={see} testID="new-egg-see" />
+      <Big label={PACK.PET_SAY.see} color={pal.green} size="s" glow onPress={see} testID="new-egg-see" />
     </Card>
   );
 }
@@ -180,7 +181,7 @@ export function PetBox({ maxW, butz }: { maxW: number; butz?: { size: number; no
       </Svg>
       {/* where a tap tickles each baby: its head and body that show (front rows on top) */}
       {back.map(({ pet, r, x }) => (
-        <Pressable key={pet.id} testID={'box-pet-' + pet.id} accessibilityRole="button" accessibilityLabel={pet.name}
+        <Pressable key={pet.id} testID={'box-pet-' + pet.id} accessibilityRole="button" accessibilityLabel={PACK.petName(pet.id)}
           onPress={() => setTickled((t) => ({ ...t, [pet.id]: Date.now() }))}
           style={{ position: 'absolute', left: x - spacing / 2, top: rowTop(r) + P * 0.36, width: spacing, height: r < rows - 1 ? step : H - (rowTop(r) + P * 0.36) }} />
       ))}
@@ -202,10 +203,10 @@ function PetCard({ pet, index }: { pet: PetInfo; index: number }) {
   if (status === 'mine') {
     const st = p.pets.pets[pet.id];
     return (
-      <Pressable testID={'pet-card-' + pet.id} accessibilityLabel={pet.name} onPress={() => go({ name: 'pet', id: pet.id })}>
+      <Pressable testID={'pet-card-' + pet.id} accessibilityLabel={PACK.petName(pet.id)} onPress={() => go({ name: 'pet', id: pet.id })}>
         <Card color={pet.color} style={{ width: W, height: H, alignItems: 'center', justifyContent: 'flex-end', gap: s(4), padding: s(8) }}>
           <PetStage id={pet.id} stage={st.stage} size={s(130)} tappable={false} shell outfit={worn(pet.id, st)} />
-          <Txt size={20} font="read">{pet.name}</Txt>
+          <Txt size={20} font="read">{PACK.petName(pet.id)}</Txt>
           {badge('🐾')}
         </Card>
       </Pressable>
@@ -216,11 +217,11 @@ function PetCard({ pet, index }: { pet: PetInfo; index: number }) {
       <Card color="#FFF8E1" style={{ width: W, height: H, alignItems: 'center', justifyContent: 'space-between', padding: s(8) }}>
         <View testID={'egg-ready-' + pet.id} style={{ alignItems: 'center' }}>
           <Animated.View style={{ transform: [{ rotate: rot }] }}><Sprite id={pet.id} kind="egg" size={s(80)} /></Animated.View>
-          <Txt size={15} font="read">{g(PET_SAY.yourEgg, p.gender)}</Txt>
-          <Txt size={14} font="read" color={pal.soft}>{PET_SAY.letsHatch}</Txt>
+          <Txt size={15} font="read">{g(PACK.PET_SAY.yourEgg, p.gender)}</Txt>
+          <Txt size={14} font="read" color={pal.soft}>{PACK.PET_SAY.letsHatch}</Txt>
         </View>
         {/* it hatches on its own page */}
-        <Big label={PET_SAY.hatch} size="s" color={pal.green} glow onPress={() => go({ name: 'pet', id: pet.id })} testID={'hatch-' + pet.id} />
+        <Big label={PACK.PET_SAY.hatch} size="s" color={pal.green} glow onPress={() => go({ name: 'pet', id: pet.id })} testID={'hatch-' + pet.id} />
         {badge('🐣')}
       </Card>
     );
@@ -229,7 +230,7 @@ function PetCard({ pet, index }: { pet: PetInfo; index: number }) {
   const next = index === eggsOpen(p.pets.points);
   return (
     <Card color="#ECE7F3" style={{ width: W, height: H, alignItems: 'center', justifyContent: 'center', gap: s(8), padding: s(8) }}>
-      <View testID={'egg-locked-' + pet.id} accessibilityLabel={next ? PET_SAY.egg : PET_SAY.locked}><Sprite id={pet.id} kind="egg" size={s(92)} dim /></View>
+      <View testID={'egg-locked-' + pet.id} accessibilityLabel={next ? PACK.PET_SAY.egg : PACK.PET_SAY.locked}><Sprite id={pet.id} kind="egg" size={s(92)} dim /></View>
       {next ? (
         <View testID={'egg-need-' + pet.id} style={{ flexDirection: ROW, alignItems: 'center', gap: s(4) }}>
           <Text style={{ fontSize: s(20) }}>🏆</Text>
@@ -249,7 +250,7 @@ export function PetsScreen() {
   return (
     <Screen testID="pets" bg="#F6F0FF">
       <TopBar onClose={home} closeEmoji="🏠" stars={p.wallet.stars}>
-        <Txt size={26} font="read">{PET_SAY.title}</Txt>
+        <Txt size={26} font="read">{PACK.PET_SAY.title}</Txt>
       </TopBar>
       {/* the high score that opens the eggs */}
       <View style={{ alignItems: 'center' }}><PointsPill n={p.pets.points} /></View>
@@ -306,7 +307,7 @@ function Hatching({ id, size: S, onDone }: { id: string; size: number; onDone: (
   const flashO = num(K([0, 0], [0.535, 0], [0.54, 0.9], [0.65, 0], [1, 0]));
   const eggBox = { position: 'absolute' as const, left: (S - ew) / 2, top: S - eh + S * 0.05, width: ew, height: eh };
   return (
-    <View testID="hatching" accessibilityLabel={PET_SAY.hatching} style={{ width: S, height: S }}>
+    <View testID="hatching" accessibilityLabel={PACK.PET_SAY.hatching} style={{ width: S, height: S }}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: S * 0.1, top: S * 0.2, width: S * 0.8, height: S * 0.8, borderRadius: S, backgroundColor: '#FFFFFF', opacity: flashO, transform: [{ scale: flashS }] }} />
       <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: S, height: S, transform: [{ translateY: babyY }, { scale: baby }, { scaleX: flip }] }}>
         <PetStage id={id} stage={0} size={S} tappable={false} />
@@ -330,7 +331,7 @@ function Hatching({ id, size: S, onDone }: { id: string; size: number; onDone: (
 function StageStrip({ pet, stage, view, onView, hidden, disabled }: { pet: PetInfo; stage: Stage; view: Stage; onView: (i: Stage) => void; hidden: boolean; disabled: boolean }) {
   const pal = usePalette();
   const { s } = useLayout();
-  const names = forPet(PET_SAY.stages, pet);
+  const names = forPet(PACK.PET_SAY.stages, pet);
   return (
     <View testID={hidden ? undefined : 'stages'} style={{ flexDirection: ROW, alignItems: 'flex-end', justifyContent: 'center', gap: s(6), opacity: hidden ? 0 : 1 }}>
       {([0, 1, 2] as Stage[]).map((i) => {
@@ -338,7 +339,7 @@ function StageStrip({ pet, stage, view, onView, hidden, disabled }: { pet: PetIn
         const shown = i === view;
         return (
           <View key={i} style={{ flexDirection: ROW, alignItems: 'flex-end', gap: s(6) }}>
-            {i > 0 ? <Text style={{ fontSize: s(16), color: pal.soft, marginBottom: s(22) }}>◀</Text> : null}
+            {i > 0 ? <Text style={{ fontSize: s(16), color: pal.soft, marginBottom: s(22) }}>{DIR === 'rtl' ? '◀' : '▶'}</Text> : null}
             <Pressable testID={'stage-' + i} accessibilityRole="button" accessibilityLabel={names[i]} disabled={!reached || hidden || disabled} onPress={() => onView(i)}
               style={{ alignItems: 'center', borderRadius: s(14), paddingHorizontal: s(6), paddingTop: s(2), minWidth: s(54),
                 backgroundColor: shown ? 'rgba(255,255,255,0.85)' : reached ? 'rgba(255,255,255,0.35)' : 'transparent', borderWidth: s(shown ? 3 : 0), borderColor: pal.glow }}>
@@ -389,7 +390,7 @@ function CareButton({ id, kind, label, price, done, onPress, disabled, testID }:
         shadowColor: pal.line, shadowOffset: { width: 0, height: s(4) }, shadowOpacity: 1, shadowRadius: 0, elevation: 4 }}>
       <Sprite id={id} kind={kind} size={s(58)} />
       <Txt size={20} font="read">{label}</Txt>
-      <View testID={testID + '-tag'}><Tag text={done ? '✅' : `⭐${price}`} color={done ? '#FFFFFF' : pal.yellow} /></View>
+      <View testID={testID + '-tag'} style={{ marginTop: s(8) }}><Tag text={done ? '✅' : `⭐${price}`} color={done ? '#FFFFFF' : pal.yellow} /></View>
     </Pressable>
   );
 }
@@ -399,12 +400,12 @@ function OutfitButton({ pet, item, owned, on, onPress, disabled }: { pet: string
   const pal = usePalette();
   const { s } = useLayout();
   return (
-    <Pressable testID={'wear-' + item.id} accessibilityRole="button" accessibilityLabel={item.name} accessibilityState={{ selected: on }} onPress={onPress} disabled={disabled}
+    <Pressable testID={'wear-' + item.id} accessibilityRole="button" accessibilityLabel={PACK.outfitName(pet, item.kind, item.id)} accessibilityState={{ selected: on }} onPress={onPress} disabled={disabled}
       style={{ alignItems: 'center', justifyContent: 'center', gap: s(2), width: s(92), minHeight: s(104), backgroundColor: on ? '#E9FBEF' : '#FFFFFF', borderRadius: s(20), borderWidth: s(3), borderColor: on ? pal.green : pal.line,
         paddingVertical: s(6), paddingHorizontal: s(4), opacity: disabled ? 0.5 : 1, shadowColor: pal.line, shadowOffset: { width: 0, height: s(4) }, shadowOpacity: 1, shadowRadius: 0, elevation: 4 }}>
       <View style={{ height: s(46), justifyContent: 'center' }}><ClothesIcon pet={pet} kind={item.kind} size={s(46)} /></View>
-      <Txt size={15} font="read" lines={2}>{item.name}</Txt>
-      {!owned ? <View testID={`wear-${item.id}-price`}><Tag text={`⭐${item.price}`} color={pal.yellow} /></View> : on ? <Tag text="✓" color="#B9F6CA" /> : null}
+      <Txt size={15} font="read" lines={2}>{PACK.outfitName(pet, item.kind, item.id)}</Txt>
+      {!owned ? <View testID={`wear-${item.id}-price`} style={{ marginTop: s(8) }}><Tag text={`⭐${item.price}`} color={pal.yellow} /></View> : on ? <Tag text="✓" color="#B9F6CA" /> : null}
     </Pressable>
   );
 }
@@ -466,7 +467,7 @@ export function PetScreen({ id }: { id: string }) {
   };
   const onDone = (kind: PetAct['kind']) => {
     if (kind === 'grow') { setAct(null); setGrew(true); return; }
-    if (kind === 'wear') { setAct(null); say(forPet(PET_SAY.fancy, pet)); return; }
+    if (kind === 'wear') { setAct(null); say(forPet(PACK.PET_SAY.fancy, pet)); return; }
     const before = st.stage;
     let res: CareResult = { ok: false };
     updateProfile((pp) => { res = kind === 'feed' ? feed(pp.pets, id) : play(pp.pets, id); });
@@ -475,7 +476,7 @@ export function PetScreen({ id }: { id: string }) {
     setAct(null);
     const after = current()?.pets.pets[id];
     const rowDone = r.ok && !!after && !canCare(after, kind === 'feed' ? 'food' : 'toy');
-    say(rowDone ? PET_SAY.nice : kind === 'feed' ? pick([...PET_SAY.yum, ...PET_SAY.eating]) : pick(PET_SAY.fun));
+    say(rowDone ? PACK.PET_SAY.nice : kind === 'feed' ? pick([...PACK.PET_SAY.yum, ...PACK.PET_SAY.eating]) : pick(PACK.PET_SAY.fun));
     if ((current()?.wallet.stars ?? 0) === 0) setGone(true);
   };
 
@@ -494,7 +495,7 @@ export function PetScreen({ id }: { id: string }) {
   return (
     <Screen testID="pet" bg={pet.color}>
       <TopBar onClose={back} closeEmoji="↩️" stars={p.wallet.stars}>
-        {hatching ? null : <Txt size={28} font="read">{pet.name}</Txt>}
+        {hatching ? null : <Txt size={28} font="read">{PACK.petName(pet.id)}</Txt>}
       </TopBar>
       <View style={{ flex: 1, flexDirection: landscape ? ROW : 'column' }}>
         <View style={{ flex: 1, alignItems: 'center' }}>
@@ -521,9 +522,9 @@ export function PetScreen({ id }: { id: string }) {
         <View style={{ alignItems: 'center', justifyContent: 'center', gap: s(10), padding: s(12), ...(landscape ? { width: s(330) } : { minHeight: s(240) }) }}>
           {hatching ? null : hello ? (
             <View testID="hello" style={{ alignItems: 'center', gap: s(6) }}>
-              <Txt size={34} font="read">{g(forPet(PET_SAY.cute, pet), p.gender)}</Txt>
-              <Txt size={22} font="read">{g(forPet(PET_SAY.newFriend, pet), p.gender)}</Txt>
-              <Big label={PET_SAY.letsGo} color={pal.green} glow onPress={() => setHello(false)} testID="hatch-done" />
+              <Txt size={34} font="read">{g(forPet(PACK.PET_SAY.cute, pet), p.gender)}</Txt>
+              <Txt size={22} font="read">{g(forPet(PACK.PET_SAY.newFriend, pet), p.gender)}</Txt>
+              <Big label={PACK.PET_SAY.letsGo} color={pal.green} glow onPress={() => setHello(false)} testID="hatch-done" />
             </View>
           ) : st.stage === 2 ? (
             // grown: clothes instead of food and toys
@@ -541,12 +542,12 @@ export function PetScreen({ id }: { id: string }) {
                     {row('food', st.fed, goal.food, 'progress-food')}
                     {row('toy', st.played, goal.play, 'progress-play')}
                   </View>
-                  <Txt size={17} font="read" color={pal.soft}>{PET_SAY.almost}</Txt>
+                  <Txt size={17} font="read" color={pal.soft}>{PACK.PET_SAY.almost}</Txt>
                 </View>
               ) : null}
               <View style={{ flexDirection: ROW, justifyContent: 'center', gap: s(18) }}>
-                <CareButton id={id} kind="food" label={PET_SAY.feed} price={PET_PRICES.food} done={!canCare(st, 'food')} onPress={() => start('feed')} disabled={busy} testID="pet-feed" />
-                <CareButton id={id} kind="toy" label={PET_SAY.play} price={PET_PRICES.toy} done={!canCare(st, 'toy')} onPress={() => start('play')} disabled={busy} testID="pet-play" />
+                <CareButton id={id} kind="food" label={PACK.PET_SAY.feed} price={PET_PRICES.food} done={!canCare(st, 'food')} onPress={() => start('feed')} disabled={busy} testID="pet-feed" />
+                <CareButton id={id} kind="toy" label={PACK.PET_SAY.play} price={PET_PRICES.toy} done={!canCare(st, 'toy')} onPress={() => start('play')} disabled={busy} testID="pet-play" />
               </View>
             </>
           )}
@@ -556,8 +557,8 @@ export function PetScreen({ id }: { id: string }) {
       {noStars ? <NoStars onClose={() => setNoStars(false)} /> : null}
       {gone ? (
         <View pointerEvents="none" testID="stars-gone" style={{ position: 'absolute', top: s(70), alignSelf: 'center', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: s(18), borderWidth: s(3), borderColor: pal.line, paddingHorizontal: s(14), paddingVertical: s(6) }}>
-          <Txt size={20} font="read">{PET_SAY.allStarsGone}</Txt>
-          <Txt size={16} font="read" color={pal.soft}>{PET_SAY.goOn}</Txt>
+          <Txt size={20} font="read">{PACK.PET_SAY.allStarsGone}</Txt>
+          <Txt size={16} font="read" color={pal.soft}>{PACK.PET_SAY.goOn}</Txt>
         </View>
       ) : null}
     </Screen>
@@ -574,11 +575,11 @@ function GrewOverlay({ pet, stage, gender, onClose }: { pet: PetInfo; stage: Sta
       <Card color={pet.color} style={{ flexDirection: landscape ? ROW : 'column', alignItems: 'center', gap: s(10), paddingHorizontal: s(24) }}>
         <PetStage id={pet.id} stage={stage} size={Math.min(s(220), short * 0.4)} />
         <View style={{ alignItems: 'center', gap: s(8) }}>
-          <Txt size={34} font="read">{`${PET_SAY.grew[1]} ${PET_SAY.grew[0]}`}</Txt>
-          <Txt size={24} font="read">{g(forPet(PET_SAY.big, pet), gender)}</Txt>
+          <Txt size={34} font="read">{`${PACK.PET_SAY.grew[1]} ${PACK.PET_SAY.grew[0]}`}</Txt>
+          <Txt size={24} font="read">{g(forPet(PACK.PET_SAY.big, pet), gender)}</Txt>
           {/* grown up: the clothes it can get now */}
           {stage === 2 ? <View style={{ flexDirection: ROW, gap: s(8) }}>{OUTFITS[pet.id][2].map((o) => <ClothesIcon key={o.id} pet={pet.id} kind={o.kind} size={s(34)} />)}</View> : null}
-          <Big label={PET_SAY.yay} color={pal.green} glow onPress={onClose} testID="grew-ok" />
+          <Big label={PACK.PET_SAY.yay} color={pal.green} glow onPress={onClose} testID="grew-ok" />
         </View>
       </Card>
     </View>
@@ -590,11 +591,11 @@ function NoStars({ onClose }: { onClose: () => void }) {
   const pal = usePalette();
   const { s } = useLayout();
   return (
-    <Pressable onPress={onClose} accessibilityLabel="סגירה" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(36,48,74,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable onPress={onClose} accessibilityLabel={T.close} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(36,48,74,0.55)', alignItems: 'center', justifyContent: 'center' }}>
       <View testID="no-stars">
         <Card style={{ alignItems: 'center', gap: s(8) }}>
           <Text style={{ fontSize: s(54), opacity: 0.5 }}>⭐</Text>
-          <Txt size={26} font="read">{PET_SAY.noStars}</Txt>
+          <Txt size={26} font="read">{PACK.PET_SAY.noStars}</Txt>
           <Big emoji="🎮" color={pal.green} onPress={() => { onClose(); go({ name: 'map' }); }} testID="earn-stars" />
         </Card>
       </View>

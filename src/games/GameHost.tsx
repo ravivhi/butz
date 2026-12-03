@@ -7,25 +7,25 @@
    hint makes that answer count as not right and the whole game gives no stars. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
-import { GAME, GOLDEN_GAMES, type GameId } from '../engine/curriculum';
-import { generate, PICK_LETTERS, type ActivitySpec, type Item } from '../engine/generators';
-import { LETTER, nfc } from '../engine/hebrew';
+import type { GameId } from '../engine/curriculum';
+import type { ActivitySpec, Item } from '../engine/generators';
 import { adjustLevel, closeReview, gameLevel, introduce, markSeen, record, dayKey, type Attempt, type Level } from '../engine/learner';
 import { activityStars, itemCredit } from '../engine/economy';
 import { addPoint, noMistakes } from '../engine/pets';
 import { makeRng } from '../engine/rng';
-import { DONE, MODEL, PRAISE, SAY, TRY, g } from '../engine/phrases';
-import { knownFor, updateProfile, useProfile, type Profile } from '../state/store';
+import { g } from '../engine/phrases';
+import { knownFor, learnerOf, updateProfile, useProfile, type Profile } from '../state/store';
 import { Big, Burst, Card, Dots, ListenButton, Pop, Round, Screen, Tile, TopBar, Txt } from '../ui/kit';
 import { Butz, type Mood } from '../ui/Butz';
 import { ROW, useLayout, usePalette } from '../ui/theme';
+import { P, T } from '../ui/i18n';
 import { RATE, say, stopSpeech } from '../services/speech';
 import { sfx } from '../services/sfx';
 import { Mechanic, type HostItem } from './mechanics';
 
 /** Content keys shown by an item (for anti-repetition). Generated stories also mark their story plan. */
 const seenKeys = (it: HostItem): string[] => [
-  ...(it.word ? ['w:' + it.word.id] : []),
+  ...(it.word ? ['w:' + it.word.id] : []), ...(it.enWord ? ['w:' + it.enWord.id] : []),
   ...(it.story && it.pages ? ['st:' + it.story.id, ...(it.story.id.startsWith('g:') ? ['sch:' + it.story.id.split(':')[1]] : [])] : []),
   ...(it.id.startsWith('sw:') ? [it.id] : []), ...(it.trace && it.show?.letter ? ['tr:' + it.show.letter] : []),
 ];
@@ -34,7 +34,7 @@ const seenKeys = (it: HostItem): string[] => [
 const LISTEN: GameId[] = ['syllableHop'];
 /** Games of independent items: when the hidden level changes mid-activity, the remaining items follow it at once. */
 const RELEVEL = new Set<GameId>(['syllableHop', 'balloonPop', 'wordBakery', 'missingLetter']);
-const PICK_TEXT = ['בְּחַר אוֹתִיּוֹת, כַּמָּה שֶׁתִּרְצֶה. לֹא בָּחַרְתָּ? בּוּץ יִבְחַר.', 'בַּחֲרִי אוֹתִיּוֹת, כַּמָּה שֶׁתִּרְצִי. לֹא בָּחַרְתְּ? בּוּץ יִבְחַר.'].map(nfc);
+
 
 /** The child's units plus units lent to a free-play activity (every game is open from the map). */
 const knownWith = (p: Profile, spec?: ActivitySpec) => new Set([...knownFor(p), ...(spec?.known ?? [])]);
@@ -61,10 +61,10 @@ function LetterPicker({ picks, onToggle, girl }: { picks: string[]; onToggle: (i
   const cols = Math.max(5, Math.min(10, Math.floor((w - s(40)) / s(cell + 10))));
   return (
     <View testID="picker" style={{ alignItems: 'center', gap: s(8) }}>
-      <Txt size={20} font="read" color={pal.soft}>{PICK_TEXT[girl ? 1 : 0]}</Txt>
+      <Txt size={20} font="read" color={pal.soft}>{g(P.PICK_TEXT, girl ? 'girl' : 'boy')}</Txt>
       <View style={{ flexDirection: ROW, flexWrap: 'wrap', justifyContent: 'center', gap: s(8), maxWidth: cols * s(cell + 10) }}>
-        {PICK_LETTERS.map((id) => (
-          <Tile key={id} testID={'pick-' + id} text={LETTER[id].base} size={cell} state={picks.includes(id) ? 'selected' : 'idle'} onPress={() => onToggle(id)} />
+        {P.pickLetters.map((id) => (
+          <Tile key={id} testID={'pick-' + id} text={P.pickLabel(id)} size={cell} state={picks.includes(id) ? 'selected' : 'idle'} onPress={() => onToggle(id)} />
         ))}
       </View>
     </View>
@@ -99,8 +99,8 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
   const gender = profile.gender;
   const auto = profile.settings.autoSpeak;
   const say1 = (list: readonly (string | readonly [string, string])[]) => g(rng.pick([...list]), gender);
-  const mission = spec ? GAME[spec.game].mission[gender === 'girl' ? 1 : 0] : '';
-  const ctxFor = (sp: ActivitySpec) => ({ learner: profile.learner, known: knownWith(profile, sp), rng, fewerChoices: profile.settings.fewerChoices, audioBad: new Set(profile.audioBad) });
+  const mission = spec ? P.GAME[spec.game].mission[gender === 'girl' ? 1 : 0] : '';
+  const ctxFor = (sp: ActivitySpec) => ({ learner: learnerOf(profile), known: knownWith(profile, sp), rng, fewerChoices: profile.settings.fewerChoices, audioBad: new Set(profile.audioBad) });
 
   const finishSession = useCallback((early: boolean) => {
     stopSpeech();
@@ -113,10 +113,10 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
   useEffect(() => {
     if (!spec) return;
     const now = Date.now();
-    if (spec.mode === 'demo') updateProfile((p) => { introduce(p.learner, spec.skill, now, 'demo'); if (p.learner.pushNext) p.learner.pushNext--; });
-    const last = spec.pick ? (profile.learner.picks?.[spec.game] ?? []).filter((id) => LETTER[id]) : [];
+    if (spec.mode === 'demo') updateProfile((p) => { const l = learnerOf(p); introduce(l, spec.skill, now, 'demo'); if (l.pushNext) l.pushNext--; });
+    const last = spec.pick ? (learnerOf(profile).picks?.[spec.game] ?? []).filter(P.isLetter) : [];
     setPicks(last);
-    const its = flatten(generate(last.length ? { ...spec, letters: last } : spec, ctxFor(spec)));
+    const its = flatten(P.generate(last.length ? { ...spec, letters: last } : spec, ctxFor(spec)));
     Object.assign(st.current, { log: [], credit: [], mastered: 0, struggle: 0, hinted: false });
     setEasy(false);
     if (!its.length) { advanceActivity(); return; }
@@ -159,7 +159,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     setHighlight(null);
     setMood('happy');
     const keys = seenKeys(item);
-    if (keys.length) updateProfile((p) => markSeen(p.learner, keys, Date.now()));
+    if (keys.length) updateProfile((p) => markSeen(learnerOf(p), keys, Date.now()));
     if (auto) speakItem(item);
   }, [phase, ii, items]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -175,10 +175,11 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     st.current.credit.push(itemCredit(it.answer !== undefined, h));
     const lv = { moved: 0 };
     updateProfile((p) => {
-      if (record(p.learner, a).mastered) st.current.mastered++;
+      const l = learnerOf(p);
+      if (record(l, a).mastered) st.current.mastered++;
       if (spec?.mode === 'demo') return;
-      const before = gameLevel(p.learner, it.game);
-      const after = adjustLevel(p.learner, it.game, raw);
+      const before = gameLevel(l, it.game);
+      const after = adjustLevel(l, it.game, raw);
       if (after !== before) lv.moved = after;
     });
     if (lv.moved && spec?.mode === 'independent' && RELEVEL.has(it.game)) relevel(lv.moved as Level);
@@ -193,7 +194,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     const rest = items.length - (ii + 1);
     if (rest <= 0 || !spec) return;
     const letters = spec.pick && picks.length ? items.slice(ii + 1).map((x) => x.skill.slice(2)) : undefined;
-    const fresh = flatten(generate({ ...spec, n: rest, level, ...(letters ? { letters } : {}) }, ctxFor(spec)));
+    const fresh = flatten(P.generate({ ...spec, n: rest, level, ...(letters ? { letters } : {}) }, ctxFor(spec)));
     if (fresh.length) setItems((cur) => [...cur.slice(0, ii + 1), ...fresh.slice(0, rest)]);
   };
 
@@ -212,7 +213,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     setMood('cheer');
     setCheer((c) => c + 1);
     const my = ++st.current.token;
-    if (auto) await say([say1(PRAISE), ...(o?.quiet ? [] : item.reveal ?? [])], { rate: RATE.talk });
+    if (auto) await say([say1(P.PRAISE), ...(o?.quiet ? [] : item.reveal ?? [])], { rate: RATE.talk });
     else await wait(o?.stay ? 250 : 700);
     if (my !== st.current.token) return;
     if (!o?.stay) setTimeout(() => my === st.current.token && nextItem(), 350);
@@ -230,7 +231,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     const my = ++st.current.token;
     if (!auto) { setTimeout(() => my === st.current.token && setMood('happy'), 700); return; }
     const cue = lines ?? item.hint ?? item.say ?? [];
-    say(level === 1 ? [say1(TRY), ...cue] : [g(MODEL, gender), ...(item.reveal ?? cue)], { rate: RATE.slow, gap: 150 }).then(() => { if (my === st.current.token) setMood('happy'); });
+    say(level === 1 ? [say1(P.TRY), ...cue] : [g(P.MODEL, gender), ...(item.reveal ?? cue)], { rate: RATE.slow, gap: 150 }).then(() => { if (my === st.current.token) setMood('happy'); });
   };
 
   const onHint = () => {
@@ -238,7 +239,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     st.current.itemHint = st.current.hinted = true;   // no stars for this game
     const level = Math.min(2, help + 1) as 1 | 2;
     setHelp(level);
-    const lines = level === 1 ? (item.hint ?? item.say ?? []) : [g(MODEL, gender), ...(item.reveal ?? item.hint ?? [])];
+    const lines = level === 1 ? (item.hint ?? item.say ?? []) : [g(P.MODEL, gender), ...(item.reveal ?? item.hint ?? [])];
     if (lines.length) say(lines, { rate: RATE.slow });
   };
 
@@ -253,13 +254,13 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     const outcome = {
       items: Math.max(scored.length, isStory ? 1 : 0), independentOk: scored.filter((a) => a.ok && a.help === 0).length,
       success: credit.length ? credit.reduce((x, c) => x + c, 0) / credit.length : 0,
-      review: spec.mode === 'review', mastered: st.current.mastered, story: GOLDEN_GAMES.has(spec.game),
+      review: spec.mode === 'review', mastered: st.current.mastered, story: P.golden.has(spec.game),
     };
     const hinted = st.current.hinted;
     const stars = hinted ? 0 : activityStars(outcome);
     const perfect = noMistakes(scored, hinted);
     updateProfile((p) => {
-      if (spec.mode === 'review') closeReview(p.learner, spec.skill, scored, Date.now());
+      if (spec.mode === 'review') closeReview(learnerOf(p), spec.skill, scored, Date.now());
       p.wallet.stars += stars;
       if (perfect) addPoint(p.pets);
     });
@@ -275,7 +276,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     if (stars) { setBurst((b) => b + 1); sfx('star'); }
     const my = ++st.current.token;
     const after = () => { if (my === st.current.token) setTimeout(() => my === st.current.token && advanceActivity(), auto ? 900 : 1800); };
-    if (auto) say([stars ? say1(DONE) : g(hinted ? SAY.hintNoStars : SAY.noPrize, gender)], { rate: RATE.talk }).then(after);
+    if (auto) say([stars ? say1(P.DONE) : g(hinted ? P.SAY.hintNoStars : P.SAY.noPrize, gender)], { rate: RATE.talk }).then(after);
     else after();
   };
 
@@ -300,15 +301,15 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     st.current.token++;
     let its = items;
     if (spec.pick) {
-      updateProfile((p) => { p.learner.picks = { ...(p.learner.picks ?? {}), [spec.game]: picks }; });
-      const fresh = flatten(generate(picks.length ? { ...spec, letters: picks } : spec, ctxFor(spec)));
+      updateProfile((p) => { const l = learnerOf(p); l.picks = { ...(l.picks ?? {}), [spec.game]: picks }; });
+      const fresh = flatten(P.generate(picks.length ? { ...spec, letters: picks } : spec, ctxFor(spec)));
       if (fresh.length) { its = fresh; setItems(fresh); }
     }
     setIi(0);
     setPhase(its[0]?.demo ? 'demo' : 'play');
   };
 
-  const game = GAME[spec?.game ?? 'storyDetective'];
+  const game = P.GAME[spec?.game ?? 'storyDetective'];
   const oriSize = Math.min(s(110), short * 0.22);
   return (
     <Screen testID="play">
@@ -326,7 +327,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
               {!item.pages && (item.say?.length || item.nameOptions) ? (
                 <ListenButton key={'listen-' + ai + ':' + ii} onPress={replay} size={50} attention={!auto && !!item.say?.length && LISTEN.includes(item.game)} />
               ) : null}
-              {!item.unscored ? <Round emoji="💡" label="רמז" onPress={onHint} testID="hint" size={50} color="#FFF3C4" /> : null}
+              {!item.unscored ? <Round emoji="💡" label={T.hint} onPress={onHint} testID="hint" size={50} color="#FFF3C4" /> : null}
             </View>
           </View>
           <View testID="instruction"><Txt size={16} font="read" color={pal.soft} lines={2}>{mission}</Txt></View>
@@ -344,7 +345,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
             <ScrollView style={{ flex: 1, alignSelf: 'stretch' }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: s(4) }}>
               <LetterPicker picks={picks} onToggle={togglePick} girl={gender === 'girl'} />
             </ScrollView>
-            <Big label="לַמִּשְׂחָק!" emoji="▶️" color={pal.green} onPress={start} testID="go" glow />
+            <Big label={T.toGame} emoji="▶️" color={pal.green} onPress={start} testID="go" glow />
           </View>
         ) : null}
         {phase === 'demo' && item?.demo ? (
@@ -358,7 +359,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
               <Butz size={oriSize} mood="talk" />
               <ListenButton onPress={() => item.demo && say(item.demo.lines, { rate: RATE.talk, gap: 250 })} testID="demo-again" attention={false} size={64} />
             </View>
-            <Big label="נְנַסֶּה!" emoji="✋" color={pal.green} onPress={() => { stopSpeech(); st.current.token++; setPhase('play'); }} testID="try" />
+            <Big label={T.tryIt} emoji="✋" color={pal.green} onPress={() => { stopSpeech(); st.current.token++; setPhase('play'); }} testID="try" />
           </View>
         ) : null}
         {phase === 'play' && item ? (
@@ -372,8 +373,8 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
                 <Txt size={46} font="uiHeavy">{`+${earned} ⭐`}</Txt>
                 {point ? <View testID="point"><Txt size={46} font="uiHeavy">{'+1 🏆'}</Txt></View> : null}
               </View>
-            ) : <View testID={usedHint ? 'hint-no-stars' : 'no-prize'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={24} font="read">{g(usedHint ? SAY.hintNoStars : SAY.noPrize, gender)}</Txt></View>}
-            <Big label="מַמְשִׁיכִים" emoji="➡️" color={pal.green} onPress={() => { st.current.token++; stopSpeech(); advanceActivity(); }} testID="next-activity" />
+            ) : <View testID={usedHint ? 'hint-no-stars' : 'no-prize'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={24} font="read">{g(usedHint ? P.SAY.hintNoStars : P.SAY.noPrize, gender)}</Txt></View>}
+            <Big label={T.next} emoji="➡️" color={pal.green} onPress={() => { st.current.token++; stopSpeech(); advanceActivity(); }} testID="next-activity" />
           </View>
         ) : null}
       </View>

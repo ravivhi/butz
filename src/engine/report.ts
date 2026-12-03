@@ -1,6 +1,6 @@
 /* Parent report model (SPEC §11.2 R-PA4): learning observations per strand, not a diagnosis. */
 import { LETTER, LETTERS, VOWELS } from './hebrew.ts';
-import { GAME, MAP_ORDER, SKILLS, STRANDS, type GameId, type Strand } from './curriculum.ts';
+import { MAP_ORDER, SKILLS, STRANDS, type GameId, type Strand } from './curriculum.ts';
 import { accuracy, band, confusions, dayKey, DAY, gameLevel, maxLevel, type Attempt, type Band, type Learner } from './learner.ts';
 
 export interface StrandRow { id: Strand; label: string; band: Band; needsPractice: boolean; mastered: number; started: number }
@@ -58,7 +58,7 @@ export function gameStatus(atts: Attempt[]): { status: GameStatus; rate: number 
 
 export const minutes = (ms: number | undefined): number => Math.round((ms ?? 0) / 60000);
 
-export function parentSummary(l: Learner, playMs: Record<string, number> | undefined, sessions: { day: string; stars: number }[], now: number): ParentSummary {
+export function parentSummary(l: Learner, playMs: Record<string, number> | undefined, sessions: { day: string; stars: number }[], now: number, order: GameId[] = MAP_ORDER): ParentSummary {
   const week = Array.from({ length: 7 }, (_, i) => {
     const t = now - (6 - i) * DAY;
     const day = dayKey(t);
@@ -70,7 +70,7 @@ export function parentSummary(l: Learner, playMs: Record<string, number> | undef
     };
   });
   const answers = week.reduce((n, d) => n + d.answers, 0);
-  const games = MAP_ORDER.filter((g) => GAME[g]).map((game) => {
+  const games = order.map((game) => {
     const atts = l.recent.filter((a) => a.game === game);
     // hints: answers in the recent window where the 💡 was used (they count as not right)
     return { game, ...gameStatus(atts), level: gameLevel(l, game), max: maxLevel(game), tries: atts.length, hints: atts.slice(-PARENT.window).filter((a) => a.hint).length };

@@ -1,12 +1,11 @@
 /* Games list (SPEC §5, R-N3; was the adventure map): every game, in the owner's order (MAP_ORDER), one below the other. Every game is open from the
    start; a game the child's letters are not enough for borrows the next units of the spine (planner.openPlaySpec).
-   The map is the only place to choose a game. Nothing is spoken. */
+   The map is the only place to choose a game. Nothing is spoken. A game a parent locked is not listed. */
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { GAME, GOLDEN_GAMES, MAP_ORDER } from '../engine/curriculum';
-import { nfc } from '../engine/hebrew';
-import { go, home, useProfile } from '../state/store';
+import { go, home, isLocked, useProfile } from '../state/store';
 import { Card, Screen, TopBar, Txt } from '../ui/kit';
 import { ROW, useLayout, usePalette } from '../ui/theme';
+import { P, T } from '../ui/i18n';
 
 export function MapScreen() {
   const p = useProfile()!;
@@ -14,11 +13,11 @@ export function MapScreen() {
   const { s } = useLayout();
   return (
     <Screen testID="map" bg="#D7F0FF">
-      <TopBar onClose={home} closeEmoji="🏠" stars={p.wallet.stars}><Txt size={26} font="read">{nfc('מִשְׂחָקִים')}</Txt></TopBar>
+      <TopBar onClose={home} closeEmoji="🏠" stars={p.wallet.stars}><Txt size={26} font="read">{T.games}</Txt></TopBar>
       <ScrollView contentContainerStyle={{ padding: s(16), paddingTop: s(22), gap: s(18), alignItems: 'center' }}>
-        {MAP_ORDER.map((id) => {
-          const def = GAME[id];
-          const gold = GOLDEN_GAMES.has(id);
+        {P.mapOrder.filter((id) => !isLocked(p, id)).map((id) => {
+          const def = P.GAME[id];
+          const gold = P.golden.has(id);
           const bubble = s(76);
           return (
             <Pressable key={id} testID={'game-' + id} accessibilityLabel={def.name} onPress={() => go({ name: 'play', game: id })} style={{ width: '100%', maxWidth: s(560) }}>

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY, LEVELS, adjustLevel, closeReview, confusions, gameLevel, introduce, isMasteredNow, markSeen, newLearner, record, reviewDue, type Attempt } from './learner.ts';
-import { activityStars, buyNotebook, envelopePrice, goldenPrize, itemCredit, newWallet, notebookPrice, openEnvelope, PRICES, STARS } from './economy.ts';
+import { buyNotebook, envelopePrice, gameReward, goldCoins, itemCredit, newWallet, notebookPrice, openEnvelope, PRICES } from './economy.ts';
 import { NOTEBOOK, isShiny, notebooksFor } from './content/stickers.ts';
 import { makeRng } from './rng.ts';
 
@@ -117,32 +117,62 @@ test('buying notebooks: the first costs 5 stars, each next one 5 more', () => {
   assert.ok(notebookPrice(w) <= PRICES.notebookMax);
 });
 
-test('stars reward effort, independence, reviews and mastery; the shop is reachable quickly', () => {
-  assert.equal(activityStars({ items: 5, independentOk: 1, success: 0.6, review: false, mastered: 0 }), 1);
-  assert.equal(activityStars({ items: 5, independentOk: 4, success: 1, review: false, mastered: 0 }), 2);
-  assert.equal(activityStars({ items: 5, independentOk: 5, success: 1, review: true, mastered: 1 }), 1 + 1 + 1 + 3);
-  assert.equal(activityStars({ items: 0, independentOk: 0, success: 0, review: false, mastered: 0 }), 0);
-  // v1.1: the first sticker comes after about one session (3 good activities), even for a struggling child after 5.
-  assert.ok(PRICES.envelopeStart / activityStars({ items: 5, independentOk: 5, success: 1, review: false, mastered: 0 }) <= 3);
-  assert.ok(PRICES.envelopeStart / activityStars({ items: 5, independentOk: 0, success: 0.6, review: false, mastered: 0 }) <= 5);
+/** Stars and points of a finished game: `game`, rounds, rounds with a mistake, mistakes, share right, story level. */
+const reward = (game: string, rounds: number, missedRounds: number, mistakes: number, success = 1, storyLevel?: number) =>
+  gameReward({ game, rounds, missedRounds, mistakes, success, storyLevel });
+const sp = (stars: number, points: number) => ({ stars, points });
+
+test('balloons (owner, 5 Dec 2026): 1 star and 1 point, 2 from 10 rounds; nothing when more than half the rounds had a mistake', () => {
+  assert.deepEqual(reward('balloonPop', 3, 0, 0), sp(1, 1));
+  assert.deepEqual(reward('balloonPop', 3, 1, 2), sp(1, 1), 'a mistake in 1 round of 3');
+  assert.deepEqual(reward('balloonPop', 3, 2, 2), sp(0, 0), 'mistakes in 2 rounds of 3');
+  assert.deepEqual(reward('balloonPop', 10, 0, 0), sp(2, 2));
+  assert.deepEqual(reward('balloonPop', 10, 5, 7), sp(2, 2), 'half the rounds');
+  assert.deepEqual(reward('balloonPop', 10, 6, 6), sp(0, 0));
 });
 
-test('no stars and no prize for guessing: only an activity done at least half without guessing pays', () => {
+test('pairs: 1 star and 1 point unless more than 7 cards were turned over that do not match', () => {
+  assert.deepEqual(reward('memoryMatch', 2, 0, 0), sp(1, 1));
+  assert.deepEqual(reward('memoryMatch', 2, 0, 7), sp(1, 1));
+  assert.deepEqual(reward('memoryMatch', 2, 0, 8), sp(0, 0));
+});
+
+test('missing letter, word bakery, syllable hop: 1 and 1 up to one mistake, the star alone with 2-3, nothing from 4', () => {
+  for (const g of ['missingLetter', 'wordBakery', 'syllableHop']) {
+    assert.deepEqual([0, 1, 2, 3, 4, 6].map((m) => reward(g, 4, Math.min(4, m), m)), [sp(1, 1), sp(1, 1), sp(1, 0), sp(1, 0), sp(0, 0), sp(0, 0)], g);
+  }
+});
+
+test('stories: 2, 4 or 8 by level, all of it up to one mistake, half with 2-3, nothing from 4', () => {
+  for (const g of ['storyDetective', 'storyPuzzle']) {
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map((L) => reward(g, 1, 0, 0, 1, L).stars), [2, 2, 2, 4, 4, 4, 8, 8], g);
+    assert.deepEqual([0, 1, 2, 3, 4, 5].map((m) => reward(g, 1, 1, m, 1, 8)), [sp(8, 8), sp(8, 8), sp(4, 4), sp(4, 4), sp(0, 0), sp(0, 0)], g);
+    assert.deepEqual(reward(g, 1, 1, 2, 1, 2), sp(1, 1), 'half of an easy story');
+  }
+});
+
+test('writing: 1 (2 from 10 rounds) when at least half was done without guessing; the point only with no mistake', () => {
+  assert.deepEqual(reward('letterTrace', 3, 0, 0), sp(1, 1));
+  assert.deepEqual(reward('letterTrace', 10, 0, 0), sp(2, 2));
+  assert.deepEqual(reward('letterTrace', 3, 1, 1, 0.8), sp(1, 0));
+  assert.deepEqual(reward('letterTrace', 3, 3, 6, 0.3), sp(0, 0));
+});
+
+test('gold coins (owner, 5 Dec 2026): one for the story detective or the story puzzle with no mistake, on top of its prize', () => {
+  for (const g of ['storyDetective', 'storyPuzzle']) {
+    assert.equal(goldCoins(g, 0, false), 1, g);
+    assert.equal(goldCoins(g, 1, false), 0, `${g}: one mistake, no gold coin`);
+    assert.equal(goldCoins(g, 0, true), 0, `${g}: the 💡 hint`);
+    assert.deepEqual(reward(g, 1, 0, 0, 1, 8), sp(8, 8), 'the silver coins and points stay as they are');
+  }
+  for (const g of ['balloonPop', 'letterTrace', 'memoryMatch', 'missingLetter', 'wordBakery', 'syllableHop']) assert.equal(goldCoins(g, 0, false), 0, g);
+});
+
+test('a task counts as done without guessing when a single choice was right at once, or a task of steps had one slip at most', () => {
   assert.equal(itemCredit(true, 0), 1, 'a question right on the first try');
   assert.equal(itemCredit(true, 1), 0, 'a question right only after a wrong answer or a hint is a guess');
   assert.equal(itemCredit(false, 1), 1, 'a task of several steps with one slip still counts');
   assert.equal(itemCredit(false, 2), 0);
-  const guessed = { items: 4, independentOk: 1, success: 0.25, review: false, mastered: 0, story: true };
-  assert.equal(activityStars(guessed), 0);
-  assert.equal(goldenPrize(guessed), false);
-  assert.equal(activityStars({ ...guessed, story: false }), 0);
-  // the story games are the best: more stars, and a golden envelope for a story at least partly understood
-  const half = { ...guessed, independentOk: 2, success: 0.5 };
-  assert.equal(activityStars(half), STARS.story);
-  assert.equal(goldenPrize(half), true);
-  assert.equal(activityStars({ ...half, independentOk: 4, success: 1 }), STARS.story + STARS.storyBonus);
-  assert.ok(STARS.story > STARS.activity && STARS.storyBonus > STARS.independentBonus);
-  assert.equal(goldenPrize({ ...half, story: false }), false, 'only the story games give golden envelopes');
 });
 
 test('a golden envelope costs no stars and holds a sparkling sticker', () => {

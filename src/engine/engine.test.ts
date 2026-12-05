@@ -233,11 +233,15 @@ test('letter picker: balloons and writing use the letters the child chose', () =
   assert.equal(boards.length, many.length, 'every picked letter gets a board');
   assert.deepEqual(new Set(boards.map((it) => it.skill)), new Set(many.map((id) => 'L.' + id)));
   const writing = play('letterTrace', 2, 5, { letters: ['alef', 'finalFe'] });
-  assert.deepEqual(writing.map((it) => it.id), ['tr:print:א', 'tr:cursive:א', 'tr:print:ף', 'tr:cursive:ף']);
-  assert.deepEqual(writing.map((it) => it.trace!.guide), ['full', 'dots', 'full', 'dots']);
+  assert.deepEqual(writing.map((it) => it.id), ['tr:print:א', 'tr:cursive:א', 'tr:print:ף', 'tr:cursive:ף', 'tr:print:א', 'tr:cursive:א']);
+  assert.deepEqual(writing.map((it) => it.round), [0, 0, 1, 1, 2, 2], 'a letter in print and in cursive is one round; 3 rounds');
+  assert.deepEqual(writing.map((it) => it.trace!.guide), ['full', 'dots', 'full', 'dots', 'full', 'dots']);
+  const one = play('letterTrace', 2, 6, { letters: ['shin'] });
+  assert.deepEqual(one.map((it) => `${it.round}:${it.show!.script}`), ['0:print', '0:cursive', '1:print', '1:cursive', '2:print', '2:cursive'], 'one letter: written 3 times each way');
   const six = ['mem', 'lamed', 'dalet', 'gimel', 'shin', 'tav'];
   const written = play('letterTrace', 2, 7, { letters: six });
-  assert.equal(written.length, six.length * 2, 'more than three letters: each is written in print and in cursive');
+  assert.equal(written.length, six.length * 2, 'more than three letters: a round each, in print and in cursive');
+  assert.equal(new Set(play('letterTrace', 2, 8).map((it) => it.show!.letter)).size, 3, 'no letters chosen: Butz chooses three');
 });
 
 test('every game is open for a beginner; games beyond the child borrow the next spine units', () => {

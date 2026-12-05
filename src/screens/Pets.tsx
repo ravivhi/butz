@@ -7,18 +7,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
-import { PET, PETS, type ByPet, type PetInfo } from '../engine/content/pets';
+import { GOLDEN, PET, PETS, REGULAR, type ByPet, type PetInfo } from '../engine/content/pets';
 import {
-  EGG_POINTS, PET_PRICES, canCare, dress, eggsOpen, feed, growGoal, hatch, hearEggs, pay, petStatus, play, tellEggs, unheardEgg, untoldEggs, worn,
+  EGG_POINTS, buyEgg, canCare, carePrice, dress, eggsOpen, feed, growGoal, hatch, hearEggs, isGolden, pay, petStatus, play, tellEggs, unheardEgg, untoldEggs, worn,
   type CareResult, type Stage,
 } from '../engine/pets';
 import { g, type Gender } from '../engine/phrases';
 import { sfx } from '../services/sfx';
+import { say as speak } from '../services/speech';
 import { back, current, go, home, updateProfile, useProfile } from '../state/store';
-import { Big, Card, Screen, TopBar, Txt } from '../ui/kit';
+import { Big, Card, Coin, CoinAmount, ListenButton, Screen, TopBar, Txt } from '../ui/kit';
 import { OUTFITS, type OutfitItem } from '../engine/content/outfits';
 import { ClothesIcon } from '../ui/Clothes';
-import { EggCracks, EggPart, PetStage, Sparks, Sprite, useSparks, type PetAct } from '../ui/PetStage';
+import { EggCracks, EggPart, GoldEgg, PetStage, Sparks, Sprite, useSparks, type PetAct } from '../ui/PetStage';
 import { ART, STAGE_KIND } from '../ui/petArt';
 import { DIR, ROW, useLayout, usePalette, useSettings } from '../ui/theme';
 import { P as PACK, T } from '../ui/i18n';
@@ -70,7 +71,7 @@ export function NewEggCard({ gender, maxW }: { gender: Gender; maxW?: number }) 
   const pal = usePalette();
   const { s } = useLayout();
   const rot = useWobble();
-  const egg = PETS[Math.max(0, eggsOpen(p.pets.points) - 1)];
+  const egg = REGULAR[Math.max(0, eggsOpen(p.pets.points) - 1)];
   const see = () => { updateProfile((pp) => tellEggs(pp.pets)); go({ name: 'pets' }); };
   // a soft chime once per new egg (not each time the card shows), after the end-of-game sound
   useEffect(() => {
@@ -98,7 +99,7 @@ export function EggIcon({ size, wobble }: { size: number; wobble: boolean }) {
   const p = useProfile()!;
   const rot = useWobble(wobble);
   const egg = PETS.find((pet) => petStatus(p.pets, pet.id) !== 'mine') ?? PETS[0];
-  return <Animated.View testID="pets-egg" style={{ transform: [{ rotate: rot }] }}><Sprite id={egg.id} kind="egg" size={size} /></Animated.View>;
+  return <Animated.View testID="pets-egg" style={{ transform: [{ rotate: rot }] }}>{egg.gold ? <GoldEgg id={egg.id} size={size} /> : <Sprite id={egg.id} kind="egg" size={size} />}</Animated.View>;
 }
 
 /** A paw print stamped on the carton. */
@@ -192,6 +193,9 @@ export function PetBox({ maxW, butz }: { maxW: number; butz?: { size: number; no
 
 /* ------------------------------------------------------------------ the collection: החיות שלי */
 
+/** A golden pet's card frame: gold all round, so the golden eggs and pets stand out. */
+const GOLD_CARD = { borderColor: '#D9A400', borderWidth: 4, backgroundColor: '#FFF4CC' };
+
 function PetCard({ pet, index }: { pet: PetInfo; index: number }) {
   const p = useProfile()!;
   const pal = usePalette();
@@ -204,7 +208,7 @@ function PetCard({ pet, index }: { pet: PetInfo; index: number }) {
     const st = p.pets.pets[pet.id];
     return (
       <Pressable testID={'pet-card-' + pet.id} accessibilityLabel={PACK.petName(pet.id)} onPress={() => go({ name: 'pet', id: pet.id })}>
-        <Card color={pet.color} style={{ width: W, height: H, alignItems: 'center', justifyContent: 'flex-end', gap: s(4), padding: s(8) }}>
+        <Card color={pet.color} style={[{ width: W, height: H, alignItems: 'center', justifyContent: 'flex-end', gap: s(4), padding: s(8) }, pet.gold ? { ...GOLD_CARD, borderWidth: s(4) } : null]}>
           <PetStage id={pet.id} stage={st.stage} size={s(130)} tappable={false} shell outfit={worn(pet.id, st)} />
           <Txt size={20} font="read">{PACK.petName(pet.id)}</Txt>
           {badge('🐾')}
@@ -214,9 +218,9 @@ function PetCard({ pet, index }: { pet: PetInfo; index: number }) {
   }
   if (status === 'egg') {
     return (
-      <Card color="#FFF8E1" style={{ width: W, height: H, alignItems: 'center', justifyContent: 'space-between', padding: s(8) }}>
+      <Card color="#FFF8E1" style={[{ width: W, height: H, alignItems: 'center', justifyContent: 'space-between', padding: s(8) }, pet.gold ? { ...GOLD_CARD, borderWidth: s(4) } : null]}>
         <View testID={'egg-ready-' + pet.id} style={{ alignItems: 'center' }}>
-          <Animated.View style={{ transform: [{ rotate: rot }] }}><Sprite id={pet.id} kind="egg" size={s(80)} /></Animated.View>
+          <Animated.View style={{ transform: [{ rotate: rot }] }}>{pet.gold ? <GoldEgg id={pet.id} size={s(80)} /> : <Sprite id={pet.id} kind="egg" size={s(80)} />}</Animated.View>
           <Txt size={15} font="read">{g(PACK.PET_SAY.yourEgg, p.gender)}</Txt>
           <Txt size={14} font="read" color={pal.soft}>{PACK.PET_SAY.letsHatch}</Txt>
         </View>
@@ -245,19 +249,93 @@ function PetCard({ pet, index }: { pet: PetInfo; index: number }) {
 export function PetsScreen() {
   const p = useProfile()!;
   const { s } = useLayout();
+  // a golden egg tapped: how to earn gold coins (`need`: its price when there are too few)
+  const [info, setInfo] = useState<{ locked: boolean; need?: number } | null>(null);
   // the child sees the new eggs here: no more "ביצה חדשה!" for them
   useEffect(() => { if (untoldEggs(p.pets)) updateProfile((pp) => tellEggs(pp.pets)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Screen testID="pets" bg="#F6F0FF">
-      <TopBar onClose={home} closeEmoji="🏠" stars={p.wallet.stars}>
+      <TopBar onClose={home} closeEmoji="🏠" stars={p.wallet.stars} gold={p.wallet.gold ?? 0}>
         <Txt size={26} font="read">{PACK.PET_SAY.title}</Txt>
       </TopBar>
       {/* the high score that opens the eggs */}
       <View style={{ alignItems: 'center' }}><PointsPill n={p.pets.points} /></View>
       <ScrollView contentContainerStyle={{ flexDirection: ROW, flexWrap: 'wrap', justifyContent: 'center', gap: s(12), padding: s(12) }}>
-        {PETS.map((pet, i) => <PetCard key={pet.id} pet={pet} index={i} />)}
+        {REGULAR.map((pet, i) => <PetCard key={pet.id} pet={pet} index={i} />)}
+        {GOLDEN.map((pet) => (petStatus(p.pets, pet.id) === 'mine' || petStatus(p.pets, pet.id) === 'egg'
+          ? <PetCard key={pet.id} pet={pet} index={-1} />
+          : <GoldEggCard key={pet.id} pet={pet} onInfo={setInfo} />))}
       </ScrollView>
+      {info ? <GoldInfo locked={info.locked} need={info.need} onClose={() => setInfo(null)} /> : null}
     </Screen>
+  );
+}
+
+/** A golden egg not bought yet: for sale (its price in gold coins, and "Buy!") or, until the golden egg before it has
+    hatched, behind a golden lock with no price. A tap on the egg says how to earn gold coins. */
+function GoldEggCard({ pet, onInfo }: { pet: PetInfo; onInfo: (i: { locked: boolean; need?: number }) => void }) {
+  const p = useProfile()!;
+  const pal = usePalette();
+  const { s } = useLayout();
+  const shop = petStatus(p.pets, pet.id) === 'shop';
+  const rot = useWobble(shop);
+  const W = s(150), H = s(205);
+  const buy = () => {
+    let r = 'none';
+    updateProfile((pp) => { r = buyEgg(pp.wallet, pp.pets, pet.id); });
+    if (r === 'ok') { sfx('gold'); go({ name: 'pet', id: pet.id }); }
+    else if (r === 'coins') onInfo({ locked: false, need: pet.gold });
+  };
+  return (
+    <Card color="#FFF4CC" style={{ ...GOLD_CARD, borderWidth: s(4), width: W, height: H, alignItems: 'center', justifyContent: 'space-between', padding: s(8) }}>
+      <Pressable testID={(shop ? 'gold-egg-tap-' : 'gold-lock-') + pet.id} accessibilityRole="button" accessibilityLabel={shop ? PACK.PET_SAY.egg : PACK.PET_SAY.locked}
+        onPress={() => onInfo({ locked: !shop })} style={{ alignItems: 'center', justifyContent: 'center', flex: 1 }}>
+        <Animated.View style={{ transform: [{ rotate: rot }] }}><GoldEgg id={pet.id} size={s(shop ? 92 : 84)} dim={!shop} /></Animated.View>
+        {shop ? null : (
+          // a golden lock, and no price yet
+          <View style={{ position: 'absolute', width: s(46), height: s(46), borderRadius: s(23), backgroundColor: '#FFD54F', borderWidth: s(3), borderColor: '#B37800', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: s(24), lineHeight: s(30) }}>🔒</Text>
+          </View>
+        )}
+      </Pressable>
+      {shop ? (
+        <View style={{ alignItems: 'center', gap: s(4) }}>
+          <CoinAmount n={pet.gold!} kind="gold" size={22} testID={'gold-price-' + pet.id} />
+          <Big label={PACK.PET_SAY.buy} size="s" color={pal.gold} glow onPress={buy} testID={'buy-' + pet.id} />
+        </View>
+      ) : null}
+      <Text style={{ position: 'absolute', top: s(6), right: s(8), fontSize: s(20) }}>✨</Text>
+    </Card>
+  );
+}
+
+/** How to earn gold coins (a golden egg tapped): a story game with no mistake gives one. A 🔊 reads it; 🎮 goes to
+    the games. With too few coins it shows how many the egg needs. */
+function GoldInfo({ locked, need, onClose }: { locked: boolean; need?: number; onClose: () => void }) {
+  const p = useProfile()!;
+  const pal = usePalette();
+  const { s } = useLayout();
+  const text = [g(PACK.PET_SAY.goldEgg, p.gender), ...(locked ? [PACK.PET_SAY.goldEggLocked] : [])];
+  return (
+    <Pressable onPress={onClose} accessibilityLabel={T.close} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(36,48,74,0.55)', alignItems: 'center', justifyContent: 'center', padding: s(16) }}>
+      <View testID="gold-info">
+        <Card color="#FFF8DC" style={{ ...GOLD_CARD, borderWidth: s(4), alignItems: 'center', gap: s(10), maxWidth: s(520) }}>
+          <Coin kind="gold" size={s(64)} />
+          {text.map((t) => <Txt key={t} size={22} font="read">{t}</Txt>)}
+          {need ? (
+            <View testID="gold-need" style={{ flexDirection: ROW, alignItems: 'center', gap: s(8) }}>
+              <CoinAmount n={p.wallet.gold ?? 0} kind="gold" size={24} />
+              <Txt size={24} font="uiHeavy">/</Txt>
+              <CoinAmount n={need} kind="gold" size={24} />
+            </View>
+          ) : null}
+          <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(14) }}>
+            <ListenButton onPress={() => speak(text)} attention={false} size={56} testID="gold-info-listen" />
+            <Big emoji="🎮" color={pal.green} onPress={() => { onClose(); go({ name: 'map' }); }} testID="gold-info-games" />
+          </View>
+        </Card>
+      </View>
+    </Pressable>
   );
 }
 
@@ -314,7 +392,7 @@ function Hatching({ id, size: S, onDone }: { id: string; size: number; onDone: (
       </Animated.View>
       <Animated.View style={[eggBox, { opacity: halves }]} pointerEvents="none"><EggPart id={id} height={eh} part="bottom" /></Animated.View>
       <Animated.View style={[eggBox, { opacity: whole, transform: [{ translateY: jump }, { rotate: wob }] }]} pointerEvents="none">
-        <Sprite id={id} kind="egg" size={eh} />
+        {pet.gold ? <GoldEgg id={id} size={eh} /> : <Sprite id={id} kind="egg" size={eh} />}
         <EggCracks id={id} height={eh} level={crack} color={pal.yellow} />
       </Animated.View>
       <Animated.View style={[eggBox, { opacity: top.o, transform: [{ translateX: top.x }, { translateY: top.y }, { rotate: top.r }] }]} pointerEvents="none">
@@ -380,6 +458,17 @@ function Tag({ text, color }: { text: string; color: string }) {
   );
 }
 
+/** A price at a button's corner, with its coin: silver, or gold for a golden pet. */
+function PriceTag({ n, gold }: { n: number; gold: boolean }) {
+  const pal = usePalette();
+  const { s } = useLayout();
+  return (
+    <View style={{ position: 'absolute', top: -s(10), left: -s(10), backgroundColor: gold ? '#FFE7A0' : '#E8EDF2', borderRadius: s(14), borderWidth: s(2), borderColor: gold ? '#C98A00' : pal.line, paddingHorizontal: s(6), paddingVertical: s(1) }}>
+      <CoinAmount n={n} kind={gold ? 'gold' : 'silver'} size={15} />
+    </View>
+  );
+}
+
 /** The food or the toy, always with its price; ✅ once this stage has had enough of it (closed until it grows). */
 function CareButton({ id, kind, label, price, done, onPress, disabled, testID }: { id: string; kind: 'food' | 'toy'; label: string; price: number; done: boolean; onPress: () => void; disabled: boolean; testID: string }) {
   const pal = usePalette();
@@ -390,7 +479,7 @@ function CareButton({ id, kind, label, price, done, onPress, disabled, testID }:
         shadowColor: pal.line, shadowOffset: { width: 0, height: s(4) }, shadowOpacity: 1, shadowRadius: 0, elevation: 4 }}>
       <Sprite id={id} kind={kind} size={s(58)} />
       <Txt size={20} font="read">{label}</Txt>
-      <View testID={testID + '-tag'} style={{ marginTop: s(8) }}><Tag text={done ? '✅' : `⭐${price}`} color={done ? '#FFFFFF' : pal.yellow} /></View>
+      <View testID={testID + '-tag'} style={{ marginTop: s(8) }}>{done ? <Tag text="✅" color="#FFFFFF" /> : <PriceTag n={price} gold={isGolden(id)} />}</View>
     </Pressable>
   );
 }
@@ -405,7 +494,7 @@ function OutfitButton({ pet, item, owned, on, onPress, disabled }: { pet: string
         paddingVertical: s(6), paddingHorizontal: s(4), opacity: disabled ? 0.5 : 1, shadowColor: pal.line, shadowOffset: { width: 0, height: s(4) }, shadowOpacity: 1, shadowRadius: 0, elevation: 4 }}>
       <View style={{ height: s(46), justifyContent: 'center' }}><ClothesIcon pet={pet} kind={item.kind} size={s(46)} /></View>
       <Txt size={15} font="read" lines={2}>{PACK.outfitName(pet, item.kind, item.id)}</Txt>
-      {!owned ? <View testID={`wear-${item.id}-price`} style={{ marginTop: s(8) }}><Tag text={`⭐${item.price}`} color={pal.yellow} /></View> : on ? <Tag text="✓" color="#B9F6CA" /> : null}
+      {!owned ? <View testID={`wear-${item.id}-price`} style={{ marginTop: s(8) }}><PriceTag n={item.price} gold={!!item.gold} /></View> : on ? <Tag text="✓" color="#B9F6CA" /> : null}
     </Pressable>
   );
 }
@@ -429,7 +518,7 @@ export function PetScreen({ id }: { id: string }) {
   // a younger look the child chose to see again in the strip (null = as it is now)
   const [view, setView] = useState<Stage | null>(null);
   const bubbleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => { if (status === 'locked') back(); }, [status]);
+  useEffect(() => { if (status === 'locked' || status === 'shop') back(); }, [status]);
   useEffect(() => () => clearTimeout(bubbleTimer.current), []);
   useEffect(() => { if (!gone) return; const tm = setTimeout(() => setGone(false), 2200); return () => clearTimeout(tm); }, [gone]);
   if (!pet || status === 'locked' || (!st && !hatching)) return null;
@@ -477,7 +566,8 @@ export function PetScreen({ id }: { id: string }) {
     const after = current()?.pets.pets[id];
     const rowDone = r.ok && !!after && !canCare(after, kind === 'feed' ? 'food' : 'toy');
     say(rowDone ? PACK.PET_SAY.nice : kind === 'feed' ? pick([...PACK.PET_SAY.yum, ...PACK.PET_SAY.eating]) : pick(PACK.PET_SAY.fun));
-    if ((current()?.wallet.stars ?? 0) === 0) setGone(true);
+    const w = current()?.wallet;
+    if ((pet.gold ? w?.gold ?? 0 : w?.stars ?? 0) === 0) setGone(true);
   };
 
   const stage = (act?.kind === 'grow' ? act.to : st?.stage ?? 0) as Stage;
@@ -494,7 +584,7 @@ export function PetScreen({ id }: { id: string }) {
   );
   return (
     <Screen testID="pet" bg={pet.color}>
-      <TopBar onClose={back} closeEmoji="↩️" stars={p.wallet.stars}>
+      <TopBar onClose={back} closeEmoji="↩️" stars={pet.gold ? undefined : p.wallet.stars} gold={pet.gold ? p.wallet.gold ?? 0 : undefined}>
         {hatching ? null : <Txt size={28} font="read">{PACK.petName(pet.id)}</Txt>}
       </TopBar>
       <View style={{ flex: 1, flexDirection: landscape ? ROW : 'column' }}>
@@ -546,15 +636,15 @@ export function PetScreen({ id }: { id: string }) {
                 </View>
               ) : null}
               <View style={{ flexDirection: ROW, justifyContent: 'center', gap: s(18) }}>
-                <CareButton id={id} kind="food" label={PACK.PET_SAY.feed} price={PET_PRICES.food} done={!canCare(st, 'food')} onPress={() => start('feed')} disabled={busy} testID="pet-feed" />
-                <CareButton id={id} kind="toy" label={PACK.PET_SAY.play} price={PET_PRICES.toy} done={!canCare(st, 'toy')} onPress={() => start('play')} disabled={busy} testID="pet-play" />
+                <CareButton id={id} kind="food" label={PACK.PET_SAY.feed} price={carePrice(id, 'food')} done={!canCare(st, 'food')} onPress={() => start('feed')} disabled={busy} testID="pet-feed" />
+                <CareButton id={id} kind="toy" label={PACK.PET_SAY.play} price={carePrice(id, 'toy')} done={!canCare(st, 'toy')} onPress={() => start('play')} disabled={busy} testID="pet-play" />
               </View>
             </>
           )}
         </View>
       </View>
       {grew ? <GrewOverlay pet={pet} stage={st.stage} gender={p.gender} onClose={() => setGrew(false)} /> : null}
-      {noStars ? <NoStars onClose={() => setNoStars(false)} /> : null}
+      {noStars ? <NoStars gold={!!pet.gold} onClose={() => setNoStars(false)} /> : null}
       {gone ? (
         <View pointerEvents="none" testID="stars-gone" style={{ position: 'absolute', top: s(70), alignSelf: 'center', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: s(18), borderWidth: s(3), borderColor: pal.line, paddingHorizontal: s(14), paddingVertical: s(6) }}>
           <Txt size={20} font="read">{PACK.PET_SAY.allStarsGone}</Txt>
@@ -586,16 +676,19 @@ function GrewOverlay({ pet, stage, gender, onClose }: { pet: PetInfo; stage: Sta
   );
 }
 
-/** Too few stars: nothing is bought, and the way to earn more is one tap away (no scary message). */
-function NoStars({ onClose }: { onClose: () => void }) {
+/** Too few coins: nothing is bought, and the way to earn more is one tap away (no scary message). A golden pet's (gold
+    coins) also says how gold coins are earned. */
+function NoStars({ gold, onClose }: { gold: boolean; onClose: () => void }) {
+  const p = useProfile()!;
   const pal = usePalette();
   const { s } = useLayout();
   return (
     <Pressable onPress={onClose} accessibilityLabel={T.close} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(36,48,74,0.55)', alignItems: 'center', justifyContent: 'center' }}>
       <View testID="no-stars">
-        <Card style={{ alignItems: 'center', gap: s(8) }}>
-          <Text style={{ fontSize: s(54), opacity: 0.5 }}>⭐</Text>
+        <Card style={{ alignItems: 'center', gap: s(8), maxWidth: s(520) }}>
+          <View style={{ opacity: 0.6 }}><Coin kind={gold ? 'gold' : 'silver'} size={s(54)} /></View>
           <Txt size={26} font="read">{PACK.PET_SAY.noStars}</Txt>
+          {gold ? <Txt size={20} font="read" color={pal.soft}>{g(PACK.PET_SAY.goldEgg, p.gender)}</Txt> : null}
           <Big emoji="🎮" color={pal.green} onPress={() => { onClose(); go({ name: 'map' }); }} testID="earn-stars" />
         </Card>
       </View>

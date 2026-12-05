@@ -55,6 +55,8 @@ export interface Item {
       print or cursive, English capital or small letter), the guide lines (Hebrew: top and baseline; English: top,
       middle, baseline, tail line) and the solid one. */
   trace?: { strokes: string[]; points: Pt[][]; guide: Guide; script: 'print' | 'cursive' | 'upper' | 'lower'; lines: number[]; base?: number };
+  /** the round it belongs to, when a round has more than one item (writing: a letter in print, then in cursive) */
+  round?: number;
 }
 
 export interface GenCtx { learner: Learner; known: Known; rng: Rng; fewerChoices: boolean; audioBad: Set<string> }
@@ -333,14 +335,15 @@ function traceItem(id: string, script: 'print' | 'cursive', guide: Guide, L: Lev
   };
 }
 
-/** Writing (v1.3): each letter is written in print (דְּפוּס) and then in cursive (כְּתָב). The child may choose the letters. */
+/** Writing (v1.3): a round is one letter written in print (דְּפוּס) and then in cursive (כְּתָב). `n` rounds at least (owner,
+    5 Dec 2026: 3), each letter the child chose gets one, and fewer chosen letters come round again (one letter: 3 times). */
 function gTrace(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
   const L = levelOf(spec, ctx);
   const [gp, gc] = byLevel(GUIDES, L);
   let letters = spec.letters?.filter((id) => LETTER[id]) ?? [];
   if (!letters.length) {
     const focus = focusOf(spec);
-    const want = Math.max(1, Math.ceil(n / 2));
+    const want = n;
     const pool = knownLetters(ctx.known).map((l) => l.id);
     for (const id of TRACE_START) if (pool.length < want + 2 && !pool.includes(id)) pool.push(id);
     // one shape per letter (בּ and ב are written the same way), least recently written first
@@ -350,7 +353,8 @@ function gTrace(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
     if (fi > 0) order.unshift(...order.splice(fi, 1));
     letters = order.slice(0, want);
   }
-  return letters.flatMap((id) => [traceItem(id, 'print', gp, L), traceItem(id, 'cursive', gc, L)]).filter((x): x is Item => !!x);
+  const rounds = Array.from({ length: Math.max(n, letters.length) }, (_, i) => letters[i % letters.length]);
+  return rounds.flatMap((id, round) => [traceItem(id, 'print', gp, L), traceItem(id, 'cursive', gc, L)].filter((x): x is Item => !!x).map((it) => ({ ...it, round })));
 }
 
 /* ------------------------------------------------------------------ words */

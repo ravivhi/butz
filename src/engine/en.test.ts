@@ -18,6 +18,7 @@ import { samplePath, type Pt } from './strokes.ts';
 import { storySentences } from './content/stories.ts';
 import { tooNewEmoji } from './validate.ts';
 import type { GameId } from './curriculum.ts';
+import { GAME, GAMES } from './curriculum.ts';
 import type { GenCtx, Item } from './generators.ts';
 
 const learnerWith = (units: string[]): Learner => {
@@ -145,13 +146,17 @@ test('english: the letter games bring in s first; writing shows the capital, the
     assert.equal(spec.skill, 'L.s', game);
     assert.equal(spec.mode, 'demo', game);
   }
-  const tr = enGenerate({ game: 'letterTrace', skill: 'WRITE', mode: 'independent', letters: ['b', 'q'] }, ctxFor(l, 2), 4);
-  assert.deepEqual(tr.map((it) => it.show?.letter), ['B', 'b', 'Q', 'q']);
-  assert.deepEqual(tr.map((it) => it.trace?.script), ['upper', 'lower', 'upper', 'lower']);
+  const tr = enGenerate({ game: 'letterTrace', skill: 'WRITE', mode: 'independent', letters: ['b', 'q'] }, ctxFor(l, 2), 3);
+  assert.deepEqual(tr.map((it) => it.show?.letter), ['B', 'b', 'Q', 'q', 'B', 'b']);
+  assert.deepEqual(tr.map((it) => it.trace?.script), ['upper', 'lower', 'upper', 'lower', 'upper', 'lower']);
+  assert.deepEqual(tr.map((it) => it.round), [0, 0, 1, 1, 2, 2], 'a capital and its small letter are one round; 3 rounds');
   const pops = enGenerate({ game: 'balloonPop', skill: 'L.a', mode: 'independent', letters: ['m', 'w'] }, ctxFor(l, 3), 3);
   assert.deepEqual([...new Set(pops.map((it) => it.skill))].sort(), ['L.m', 'L.w']);
   assert.equal(PACKS.en.mapOrder.includes('syllableHop'), false, 'no syllable hop in English');
   assert.deepEqual(EN_MAP_ORDER.slice().sort(), EN_GAMES.map((g) => g.id).sort());
+  // the rounds of each game (owner, 5 Dec 2026), the same as in Hebrew
+  for (const g of EN_GAMES) assert.equal(g.items, GAME[g.id].items, g.id);
+  assert.deepEqual(Object.fromEntries(GAMES.map((g) => [g.id, g.items])), { storyDetective: 1, storyPuzzle: 1, syllableHop: 4, balloonPop: 3, memoryMatch: 2, letterTrace: 3, wordBakery: 4, missingLetter: 4 });
 });
 
 /* ------------------------------------------------------------------ writing direction */

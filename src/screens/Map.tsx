@@ -3,7 +3,7 @@
    The map is the only place to choose a game. Nothing is spoken. A game a parent locked is not listed. */
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { go, home, isLocked, useProfile } from '../state/store';
-import { Card, Screen, TopBar, Txt } from '../ui/kit';
+import { Card, Coin, Screen, TopBar, Txt } from '../ui/kit';
 import { ROW, useLayout, usePalette } from '../ui/theme';
 import { P, T } from '../ui/i18n';
 
@@ -23,8 +23,8 @@ export function MapScreen() {
             <Pressable key={id} testID={'game-' + id} accessibilityLabel={def.name} onPress={() => go({ name: 'play', game: id })} style={{ width: '100%', maxWidth: s(560) }}>
               <Card color={def.color} style={[{ flexDirection: ROW, alignItems: 'center', gap: s(14), paddingVertical: s(10) }, gold ? { borderColor: pal.gold, borderWidth: s(6), shadowColor: pal.gold } : null]}>
                 <View style={{ width: bubble, height: bubble }}>
-                  {/* special (starred) games: a big star sitting behind the icon bubble, sticking out at its top corner */}
-                  {gold ? <Text testID={'golden-' + id} style={{ position: 'absolute', top: -s(34), right: -s(32), fontSize: s(66), lineHeight: s(78) }}>⭐</Text> : null}
+                  {/* the story games, which also earn gold coins: a big gold coin behind the icon bubble, at its top corner */}
+                  {gold ? <View testID={'golden-' + id} style={{ position: 'absolute', top: -s(26), right: -s(26) }}><Coin kind="gold" size={s(58)} /></View> : null}
                   <View style={{ width: bubble, height: bubble, borderRadius: bubble / 2, backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: s(3), borderColor: gold ? pal.gold : 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ fontSize: s(44) }}>{def.icon}</Text>
                   </View>

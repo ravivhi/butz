@@ -64,7 +64,6 @@ async function answer(page: Page, s: Snap, wrong = false) {
   const it = s.item!;
   if (it.pages) { await tap(page, 'story-done'); return; }
   const right = it.answer ?? it.accept?.[0];
-  const other = it.options.find((o) => o !== right && !(it.accept ?? []).includes(o));
   switch (it.game) {
     // balloons bob all the time, so Playwright's "stable element" wait would never end
     case 'balloonPop': for (const t of it.targets!) await page.getByTestId('cell-' + t).first().click({ force: true, timeout: 8000 }); return;
@@ -103,7 +102,13 @@ async function answer(page: Page, s: Snap, wrong = false) {
       return;
     default:
       if (it.sequence) { for (const c of it.sequence) await tap(page, 'card-' + c); return; }
-      await tap(page, 'opt-' + (wrong && other ? other : right));
+      if (wrong) {
+        // a wrong answer that can still be tapped (after a few misses the game greys some out)
+        for (const o of it.options.filter((x) => x !== right && !(it.accept ?? []).includes(x))) {
+          if (await page.getByTestId('opt-' + o).first().isEnabled({ timeout: 500 }).catch(() => false)) { await tap(page, 'opt-' + o); return; }
+        }
+      }
+      await tap(page, 'opt-' + right);
   }
 }
 
@@ -125,7 +130,6 @@ async function playUntil(page: Page, until: string, opts: { wrong?: boolean; max
       const safe = (p: Promise<unknown>) => p.catch(() => { last = ''; });
       if (s.phase === 'mission' && await visible(page, 'go')) await safe(tap(page, 'go'));
       else if (s.phase === 'demo' && await visible(page, 'try')) await safe(tap(page, 'try'));
-      // waiting for activity-done: the game's phase can say 'done' a moment before the screen shows, so never skip past it
       else if (s.phase === 'done' && until !== 'activity-done' && await visible(page, 'next-activity')) await safe(tap(page, 'next-activity'));
       else if (s.phase === 'play' && s.item) { missed.add(s.key); await safe(answer(page, s, miss)); }
     }
@@ -177,10 +181,10 @@ test('first run: gender first, starting check, a game from the map, a point, hat
   // tapping Butz explains the stars and the points (no 👂 button on this screen)
   await expect(page.getByTestId('session-end').getByText('👂')).toHaveCount(0);
   await tap(page, 'help');
-  await expect.poll(async () => (await spoken(page)).join(' ')).toContain(N('כָּל מִשְׂחָק נוֹתֵן כּוֹכָבִים'));
+  await expect.poll(async () => (await spoken(page)).join(' ')).toContain(N('כָּל מִשְׂחָק נוֹתֵן מַטְבְּעוֹת כֶּסֶף'));
   said = await spoken(page);
   // a game won without a mistake: stars and a point (the high score); the first egg waits on Home
-  expect(await stars(page)).toBeGreaterThanOrEqual(10 + 2);
+  expect(await stars(page)).toBe(10 + 1);
   await expect(page.getByTestId('session-points')).toBeVisible();
   expect((await state(page)).profiles[0].pets.points).toBe(1);
   await tap(page, 'home-btn');
@@ -333,10 +337,15 @@ test('writing: each letter is written in print and then in cursive, along the st
   await trace(page, s0.item!.trace!);
   await expect.poll(async () => (await snap(page)).item?.id).toBe('tr:cursive:' + N('ג'));
   await expect(page.getByTestId('script-cursive')).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__butzGame.item.round), 'print and cursive are one round').toBe(0);
+  const before = await stars(page);
   await playUntil(page, 'session-end');
   const p = (await state(page)).profiles[0];
-  expect(p.learner.skills.WRITE.att.length).toBe(2);
+  // one letter chosen: three rounds, each in print and in cursive; 1 star and 1 point (owner, 5 Dec 2026)
+  expect(p.learner.skills.WRITE.att.length).toBe(6);
   expect(p.learner.skills.WRITE.att.every((a: any) => a.ok)).toBeTruthy();
+  expect(await stars(page)).toBe(before + 1);
+  await expect(page.getByTestId('session-points')).toContainText('+1');
   expect(p.learner.picks.letterTrace).toEqual(['gimel']);
   expect(errors).toEqual([]);
 });
@@ -365,6 +374,16 @@ test('balloons: the letter is shown in print, the balloons are in cursive, and t
   await expect.poll(() => page.evaluate(() => [...(document as any).fonts].some((f: any) => f.family.replace(/"/g, '') === 'DanaYad' && f.status === 'loaded'))).toBeTruthy();
   await playUntil(page, 'session-end');
   expect((await state(page)).profiles[0].learner.picks.balloonPop).toEqual(['finalMem', 'shin', 'alef', 'gimel']);
+  // ten letters: ten boards, 2 stars and 2 points (owner, 5 Dec 2026)
+  const before = await stars(page), points = (await state(page)).profiles[0].pets.points;
+  await freePlay(page, 'balloonPop');
+  for (const id of ['dalet', 'he', 'vav', 'zayin', 'het', 'tet']) await tap(page, 'pick-' + id);
+  await tap(page, 'go');
+  expect(await page.evaluate(() => (window as any).__butzGame.n)).toBe(10);
+  await playUntil(page, 'session-end');
+  expect(await stars(page)).toBe(before + 2);
+  expect((await state(page)).profiles[0].pets.points).toBe(points + 2);
+  await expect(page.getByTestId('session-points')).toContainText('+2');
   expect(errors).toEqual([]);
 });
 
@@ -389,18 +408,23 @@ test('stories: the whole story is one page of text, every question can go back t
   }
   await tap(page, 'opt-' + q.item!.answer);
   await playUntil(page, 'session-end');
-  // a story read well pays the most stars, and with no mistake a point too
-  expect(await stars(page)).toBeGreaterThanOrEqual(10 + 3);
-  await expect(page.getByTestId('session-points')).toBeVisible();
+  // a hard story read well (level 8): 8 stars, and with no mistake 8 points (owner, 5 Dec 2026)
+  expect(await stars(page)).toBe(10 + 8);
+  await expect(page.getByTestId('session-points')).toContainText('+8');
   const points = (await state(page)).profiles[0].pets.points;
-  expect(points).toBe(1);
-  // guessing earns nothing: every question answered wrong first
+  expect(points).toBe(8);
+  // every question answered wrong first (owner, 5 Dec 2026): an easy story (2-3 questions) pays half, 1 and 1; a hard one
+  // (6 questions) nothing
   const before = await stars(page);
   await freePlay(page, 'storyDetective', 3);
   await playUntil(page, 'session-end', { wrong: true });
+  expect(await stars(page)).toBe(before + 1);
+  expect((await state(page)).profiles[0].pets.points).toBe(points + 1);
+  await freePlay(page, 'storyDetective', 8);
+  await playUntil(page, 'session-end', { wrong: true });
   await expect(page.getByTestId('no-prize')).toBeVisible();
-  expect(await stars(page)).toBe(before);
-  expect((await state(page)).profiles[0].pets.points, 'no point for guessing').toBe(points);
+  expect(await stars(page)).toBe(before + 1);
+  expect((await state(page)).profiles[0].pets.points, 'no points for guessing').toBe(points + 1);
   // the child reads the story alone: nothing reads it aloud; level 3 stories have 10-12 sentences
   await freePlay(page, 'storyPuzzle', 3);
   await expect(page.getByTestId('sent-9')).toBeAttached();
@@ -743,7 +767,7 @@ test('English: the parent chooses English; the whole app turns English, left to 
       // the end of a game: tapping Butz explains, in English (no 👂 button)
       await expect(page.getByTestId('session-end').getByText('👂')).toHaveCount(0);
       await tap(page, 'help');
-      await expect.poll(async () => (await spoken(page)).join(' ')).toContain('Every game gives stars');
+      await expect.poll(async () => (await spoken(page)).join(' ')).toContain('Every game gives silver coins');
       await expect(page.getByTestId('again')).toContainText('More!');
     }
     await tap(page, 'home-btn');
@@ -858,4 +882,91 @@ test('sounds: once the child taps, every effect plays through one Web Audio cont
 test('speech: on a device with no voices at all (some Xiaomi phones) the parents\' note shows at once, with the way to add one', async ({ page }) => {
   await seeded(page, {}, FAKE_SPEECH.replace('getVoices: () => voices', 'getVoices: () => []'));
   await expect(page.getByText('Xiaomi', { exact: false })).toBeVisible({ timeout: 6000 });
+});
+
+test('pairs: more than 7 cards turned over that do not match give no prize (owner, 5 Dec 2026)', async ({ page }) => {
+  const errors = trackErrors(page);
+  await seeded(page);
+  const before = await stars(page), points = (await state(page)).profiles[0].pets.points;
+  await freePlay(page, 'memoryMatch');
+  if (await visible(page, 'try')) await tap(page, 'try');
+  await expect.poll(() => page.evaluate(() => (window as any).__butzGame?.item?.game)).toBe('memoryMatch');
+  const ids: string[] = await page.evaluate(() => (window as any).__butzGame.item.options.map((o: any) => o.id));
+  const other = ids.find((id) => id.slice(2) !== ids[0].slice(2))!;
+  for (let i = 0; i < 8; i++) {
+    await tap(page, 'card-' + ids[0]);
+    await tap(page, 'card-' + other);
+    await page.waitForTimeout(1300);
+  }
+  await playUntil(page, 'session-end');
+  await expect(page.getByTestId('no-prize')).toBeVisible();
+  expect(await stars(page)).toBe(before);
+  expect((await state(page)).profiles[0].pets.points).toBe(points);
+  expect(errors).toEqual([]);
+});
+
+/* ------------------------------------------------------------------ gold coins and golden pets (owner, 5 Dec 2026) */
+
+test('golden pets: a story with no mistake gives a gold coin; golden eggs are bought with gold coins in order, explained when tapped; a golden pet costs gold and says yaaay', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__played = [];
+    // without Web Audio the effects use <audio> elements, which this test can watch
+    delete w.AudioContext;
+    delete w.webkitAudioContext;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { w.__played.push(this.src); return Promise.resolve(); };
+  });
+  await seeded(page);
+  const wallet = () => page.evaluate(() => { const p = (window as any).__butz.getState().profiles[0]; return { silver: p.wallet.stars as number, gold: (p.wallet.gold ?? 0) as number, points: p.pets.points as number }; });
+  // a story with no mistake: its silver coins and points as before, and a gold coin on top
+  const before = await wallet();
+  await freePlay(page, 'storyDetective', 2);
+  await playUntil(page, 'session-end');
+  await expect(page.getByTestId('session-gold')).toContainText('+1');
+  const after = await wallet();
+  expect(after).toEqual({ silver: before.silver + 2, gold: 1, points: before.points + 2 });
+  // with a mistake: no gold coin
+  await freePlay(page, 'storyDetective', 2);
+  await playUntil(page, 'session-end', { wrong: true });
+  expect((await wallet()).gold).toBe(1);
+  await expect(page.getByTestId('session-gold')).toHaveCount(0);
+  // the golden eggs: the first for 5 gold coins, the next ones locked with no price; a tap explains the gold coins
+  await page.evaluate(() => (window as any).__butz.go({ name: 'pets' }));
+  await expect(page.getByTestId('gold-price-goldie')).toContainText('5');
+  await expect(page.getByTestId('gold-price-zohara')).toHaveCount(0);
+  await expect(page.getByTestId('gold-lock-zohara')).toBeVisible();
+  await tap(page, 'gold-lock-paz');
+  await expect(page.getByTestId('gold-info')).toContainText(N('בְּלִי אַף טָעוּת'));
+
+  await page.mouse.click(5, 5);
+  await expect(page.getByTestId('gold-info')).toHaveCount(0);
+  // too few gold coins: nothing is bought, and how to earn them shows
+  await tap(page, 'buy-goldie');
+  await expect(page.getByTestId('gold-need')).toBeVisible();
+  expect((await wallet()).gold).toBe(1);
+  await page.mouse.click(5, 5);
+  // enough: the price comes off, and it hatches on its page
+  await page.evaluate(() => { (window as any).__butz.getState().profiles[0].wallet.gold = 9; (window as any).__butz.go({ name: 'home' }); (window as any).__butz.go({ name: 'pets' }); });
+  await tap(page, 'buy-goldie');
+  await expect(page.getByTestId('hatching')).toBeVisible();
+  expect((await wallet()).gold).toBe(4);
+  await expect(page.getByTestId('hatch-done')).toBeVisible({ timeout: 12000 });
+  await tap(page, 'hatch-done');
+  // the golden pet sparkles, and its food and toy cost gold coins only
+  await expect(page.getByTestId('gold-shine').first()).toBeAttached();
+  await expect(page.getByTestId('pet-feed-tag').locator('[aria-label$="מטבעות זהב"]')).toHaveCount(1);
+  const silver = (await wallet()).silver;
+  await tap(page, 'pet-feed');
+  await expect(page.getByTestId('progress-food')).toContainText('1/3', { timeout: 8000 });
+  expect(await wallet()).toMatchObject({ gold: 3, silver });
+  // the next golden egg now shows its price
+  await page.evaluate(() => (window as any).__butz.go({ name: 'pets' }));
+  await expect(page.getByTestId('gold-price-zohara')).toContainText('15');
+  await expect(page.getByTestId('gold-lock-paz')).toBeVisible();
+  // in Home's box, a tap makes the golden pet say its yaaay
+  await page.evaluate(() => (window as any).__butz.go({ name: 'home' }));
+  await page.getByTestId('box-pet-goldie').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__played.some((s: string) => s.includes('laugh-goldie')))).toBeTruthy();
+  expect(errors).toEqual([]);
 });

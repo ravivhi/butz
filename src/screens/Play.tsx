@@ -7,12 +7,12 @@ import { Mechanic, type HostItem } from '../games/mechanics';
 import { GAME, type GameId } from '../engine/curriculum';
 import { answerPlacement, currentItem, startPlacement, type PlacementState } from '../engine/placement';
 import { STARS } from '../engine/economy';
-import { eggsOpen, untoldEggs } from '../engine/pets';
+import { eggWaiting as anEggWaits, untoldEggs } from '../engine/pets';
 import { EggIcon, NewEggCard } from './Pets';
 import { makeRng } from '../engine/rng';
 import { SAY, g } from '../engine/phrases';
 import { back, home, isLocked, knownFor, learnerOf, replace, updateProfile, useProfile } from '../state/store';
-import { Big, Burst, Dots, ListenButton, Screen, TopBar, Txt } from '../ui/kit';
+import { Big, Burst, CoinAmount, Dots, ListenButton, Screen, TopBar, Txt } from '../ui/kit';
 import { Butz } from '../ui/Butz';
 import { ROW, useLayout, usePalette } from '../ui/theme';
 import { P, T } from '../ui/i18n';
@@ -42,7 +42,7 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
   const said = useRef(false);
   const won = result.stars > 0;
   // an egg the child can hatch (a new one, or one still waiting) makes the pets button glow
-  const eggWaiting = untoldEggs(p.pets) > 0 || eggsOpen(p.pets.points) > Object.keys(p.pets.pets).length;
+  const eggWaiting = untoldEggs(p.pets) > 0 || anEggWaits(p.pets);
   // this game's point opened a new egg: "ביצה חדשה!" right away
   const newEgg = result.points > 0 && untoldEggs(p.pets) > 0;
   if (!said.current) {
@@ -52,16 +52,17 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
   }
   return (
     <Screen testID="session-end">
-      <TopBar onClose={home} closeEmoji="🏠" stars={p.wallet.stars} />
+      <TopBar onClose={home} closeEmoji="🏠" stars={p.wallet.stars} gold={result.gold || p.wallet.gold ? p.wallet.gold ?? 0 : undefined} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'space-evenly', padding: s(14) }}>
-        {/* tapping Butz explains the stars and the points (owner, 3 Dec 2026: no 👂 button here) */}
+        {/* tapping Butz explains the coins and the points (owner, 3 Dec 2026: no 👂 button here) */}
         <Pressable testID="help" accessibilityRole="button" accessibilityLabel={T.explain} onPress={() => say(g(P.SAY.sessionEndHelp, p.gender))}>
           <Butz size={Math.min(s(200), short * 0.4)} mood={won ? 'cheer' : 'happy'} />
         </Pressable>
         {won ? (
-          <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(22) }}>
-            <Txt size={44} font="uiHeavy">{`+${result.stars} ⭐`}</Txt>
+          <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(22), flexWrap: 'wrap', justifyContent: 'center' }}>
+            <CoinAmount n={result.stars} plus size={44} testID="session-stars" />
             {result.points ? <View testID="session-points"><Txt size={44} font="uiHeavy">{`+${result.points} 🏆`}</Txt></View> : null}
+            {result.gold ? <CoinAmount n={result.gold} kind="gold" plus size={44} testID="session-gold" /> : null}
           </View>
         ) : <View testID="no-prize" style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={26} font="read">{g(P.SAY.noPrize, p.gender)}</Txt></View>}
         {newEgg ? <NewEggCard gender={p.gender} /> : null}
@@ -71,7 +72,7 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
           <Big emoji="🏠" color={pal.blue} onPress={home} testID="home-btn" />
         </View>
       </View>
-      {won ? <Burst run={burst} emojis={['⭐', '🎉', '✨', '🏆']} /> : null}
+      {won ? <Burst run={burst} emojis={result.gold ? ['✨', '🎉', '🌟', '🏆'] : ['✨', '🎉', '⭐', '🏆']} /> : null}
     </Screen>
   );
 }
@@ -141,7 +142,7 @@ export function Placement() {
       <Screen testID="placement-done">
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'space-evenly' }}>
           <Butz size={Math.min(s(200), short * 0.42)} mood="cheer" />
-          <Txt size={44} font="uiHeavy">{`+${STARS.placement} ⭐`}</Txt>
+          <CoinAmount n={STARS.placement} plus size={44} />
           <Big label="יוֹצְאִים לַהַרְפַּתְקָה!" emoji="▶️" size="l" color={pal.green} onPress={() => replace({ name: 'map' })} testID="placement-continue" />
         </View>
         <Burst run={1} />

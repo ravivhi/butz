@@ -4,44 +4,72 @@
    closed until the pet grows (baby → young → grown). A grown pet eats and plays no more: each of its three looks gets
    five clothes of its own instead (content/outfits.ts), bought once and then put on or taken off for free. Nothing is
    ever taken away, and a pet never gets hungry or sad. Pure TypeScript. */
-import { PETS, PET } from './content/pets.ts';
+import { GOLDEN, PET, PETS, REGULAR } from './content/pets.ts';
 import { OUTFITS, outfitItem } from './content/outfits.ts';
 import type { Wallet } from './economy.ts';
-import type { Attempt } from './learner.ts';
 
 export type Stage = 0 | 1 | 2;
 /** `outfit`: clothes bought for its looks, by id (true = worn now). */
 export interface PetState { stage: Stage; fed: number; played: number; outfit?: Record<string, boolean> }
 /** `points`: the high score shown on Home; `told`: how many opened eggs the child has been shown ("ביצה חדשה!"); `heard`: how
-    many have had their soft "new egg" chime (once per egg). */
-export interface PetsState { points: number; told: number; heard?: number; pets: Record<string, PetState>; active?: string }
+    many have had their soft "new egg" chime (once per egg); `bought`: the golden eggs bought with gold coins. */
+export interface PetsState { points: number; told: number; heard?: number; pets: Record<string, PetState>; active?: string; bought?: string[] }
 
-/** High score needed for each egg, in the order of PETS: the first egg is open at once, the next ones are hard. */
+/** High score needed for each egg, in the order of the regular pets: the first egg is open at once, the next ones are hard. */
 export const EGG_POINTS = [0, 10, 30, 60, 100, 150, 200, 250, 300, 350, 400, 450, 500];
 /** Food and play needed to grow: from baby to young, then from young to grown. */
 export const GROW: { food: number; play: number }[] = [{ food: 3, play: 2 }, { food: 5, play: 3 }];
-/** Stars for one meal and for one play. */
+/** Silver coins for one meal and for one play. */
 export const PET_PRICES = { food: 2, toy: 3 };
+/** Gold coins for one meal and one play of a golden pet (owner, 5 Dec 2026: 1-3 coins). */
+export const GOLD_PRICES = { food: 1, toy: 2 };
+export const isGolden = (id: string): boolean => !!PET[id]?.gold;
+/** What one meal or one play costs this pet (in gold coins for a golden pet). */
+export const carePrice = (id: string, kind: 'food' | 'toy'): number => (isGolden(id) ? GOLD_PRICES : PET_PRICES)[kind];
+/** Pay from the pet's purse: silver coins, or gold coins for a golden pet. False (and nothing paid) when too few. */
+function spend(w: Wallet, id: string, n: number): boolean {
+  if (isGolden(id)) {
+    if ((w.gold ?? 0) < n) return false;
+    w.gold = (w.gold ?? 0) - n;
+    return true;
+  }
+  if (w.stars < n) return false;
+  w.stars -= n;
+  return true;
+}
 
 export const newPets = (): PetsState => ({ points: 0, told: 0, pets: {} });
 
-/** How many eggs the points have opened. */
+/** How many regular eggs the points have opened. */
 export const eggsOpen = (points: number): number => EGG_POINTS.filter((n) => points >= n).length;
 
-export type PetStatus = 'locked' | 'egg' | 'mine';
+/** `shop`: a golden egg for sale (its price shows); `egg`: open (a regular egg by points, a golden one bought). */
+export type PetStatus = 'locked' | 'shop' | 'egg' | 'mine';
 export function petStatus(s: PetsState, id: string): PetStatus {
   if (s.pets[id]) return 'mine';
-  return PETS.findIndex((p) => p.id === id) < eggsOpen(s.points) ? 'egg' : 'locked';
+  const g = GOLDEN.findIndex((p) => p.id === id);
+  if (g >= 0) {
+    if (s.bought?.includes(id)) return 'egg';
+    // the golden eggs are sold one after another: the first from the start, each next once the one before has hatched
+    return g === 0 || s.pets[GOLDEN[g - 1].id] ? 'shop' : 'locked';
+  }
+  return REGULAR.findIndex((p) => p.id === id) < eggsOpen(s.points) ? 'egg' : 'locked';
+}
+/** An egg waits to be hatched (a regular one opened by points, or a golden one bought). */
+export const eggWaiting = (s: PetsState): boolean => PETS.some((p) => petStatus(s, p.id) === 'egg');
+
+/** Buy a golden egg for its price in gold coins (it then hatches like any egg). 'coins' = too few, nothing changes. */
+export function buyEgg(w: Wallet, s: PetsState, id: string): 'ok' | 'coins' | 'none' {
+  if (petStatus(s, id) !== 'shop') return 'none';
+  if (!spend(w, id, PET[id].gold!)) return 'coins';
+  (s.bought ??= []).push(id);
+  return 'ok';
 }
 
-/** A game won without a mistake: every answer right at once, no 💡 hint (memory-card flips are not mistakes). */
-export const noMistakes = (log: Attempt[], hinted: boolean): boolean =>
-  !hinted && log.length > 0 && log.every((a) => a.ok && (a.help === 0 || !!a.alone));
-
-/** A game won without a mistake: one point. True when it opened a new egg. */
-export function addPoint(s: PetsState): boolean {
+/** A game's points (economy.ts gameReward). True when they opened a new egg. */
+export function addPoint(s: PetsState, n = 1): boolean {
   const before = eggsOpen(s.points);
-  s.points++;
+  s.points += n;
   return eggsOpen(s.points) > before;
 }
 
@@ -69,15 +97,12 @@ export function canCare(p: PetState, kind: Care): boolean {
   return !!goal && (kind === 'food' ? p.fed < goal.food : p.played < goal.play);
 }
 
-/** Pay when the child taps the food or the toy. 'stars' = too few, 'done' = that row is full; nothing changes then. */
+/** Pay when the child taps the food or the toy. 'stars' = too few coins, 'done' = that row is full; nothing changes then. */
 export function pay(w: Wallet, s: PetsState, id: string, kind: Care): 'ok' | 'stars' | 'done' | 'none' {
   const p = s.pets[id];
   if (!p) return 'none';
   if (!canCare(p, kind)) return 'done';
-  const cost = PET_PRICES[kind];
-  if (w.stars < cost) return 'stars';
-  w.stars -= cost;
-  return 'ok';
+  return spend(w, id, carePrice(id, kind)) ? 'ok' : 'stars';
 }
 
 function growIfReady(p: PetState): boolean {
@@ -115,8 +140,7 @@ export function dress(w: Wallet, s: PetsState, id: string, item: string): 'bough
     outfit[item] = !outfit[item];
     return outfit[item] ? 'on' : 'off';
   }
-  if (w.stars < def.price) return 'stars';
-  w.stars -= def.price;
+  if (!spend(w, id, def.price)) return 'stars';
   outfit[item] = true;
   return 'bought';
 }
@@ -125,4 +149,17 @@ export function dress(w: Wallet, s: PetsState, id: string, item: string): 'bough
 export function worn(id: string, p: PetState | undefined, look: Stage | undefined = p?.stage): string[] {
   if (!p || p.stage < 2 || look === undefined) return [];
   return (OUTFITS[id]?.[look] ?? []).filter((o) => p.outfit?.[o.id]).map((o) => o.id);
+}
+
+/** The babies' hats before the wool hats (owner, 5 Dec 2026). */
+const OLD_BABY_HATS = ['baby-bonnet', 'baby-bow', 'baby-beanie', 'baby-nightcap', 'baby-sailor'];
+/** A saved game: a baby hat already bought becomes the wool hat, free and worn if it was worn (nothing bought is lost). */
+export function upgradeOutfits(s: PetsState): PetsState {
+  for (const p of Object.values(s.pets)) {
+    const old = OLD_BABY_HATS.find((id) => p.outfit && id in p.outfit);
+    if (!old || !p.outfit) continue;
+    p.outfit['baby-woolhat'] ??= p.outfit[old];
+    for (const id of OLD_BABY_HATS) delete p.outfit[id];
+  }
+  return s;
 }

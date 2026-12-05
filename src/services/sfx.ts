@@ -36,6 +36,10 @@ const SOURCES = {
   'laugh-oliver': require('../../assets/sfx/laugh-oliver.wav'),
   'laugh-tiko': require('../../assets/sfx/laugh-tiko.wav'),
   'laugh-fluffy': require('../../assets/sfx/laugh-fluffy.wav'),
+  'laugh-goldie': require('../../assets/sfx/laugh-goldie.wav'),
+  'laugh-zohara': require('../../assets/sfx/laugh-zohara.wav'),
+  'laugh-paz': require('../../assets/sfx/laugh-paz.wav'),
+  gold: require('../../assets/sfx/gold.wav'),
 };
 export type Sfx = keyof typeof SOURCES;
 

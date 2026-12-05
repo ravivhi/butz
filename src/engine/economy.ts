@@ -4,13 +4,47 @@ import { NOTEBOOK, isShiny, starterNotebooks, stickerId } from './content/sticke
 import type { Gender } from './phrases.ts';
 import type { Rng } from './rng.ts';
 
-/** `golden`: unopened golden envelopes, the story games' prize (a free sparkling sticker). */
-export interface Wallet { stars: number; stickers: Record<string, string[]>; owned: string[]; active: string; golden?: number }
+/** `stars`: the silver coins (owner, 5 Dec 2026: stars were renamed); `gold`: gold coins, which buy the golden pets and pay
+    for them; `golden`: unopened golden envelopes (the old sticker notebooks). */
+export interface Wallet { stars: number; stickers: Record<string, string[]>; owned: string[]; active: string; golden?: number; gold?: number }
 
 export const PRICES = { envelopeStart: 5, envelopeEvery: 3, envelopeMax: 25, notebookStart: 5, notebookStep: 5, notebookMax: 40 };
-export const STARS = { activity: 1, independentBonus: 1, review: 1, mastery: 3, placement: 10, story: 3, storyBonus: 2 };
+export const STARS = { placement: 10 };
+/** A game's prize (owner, 5 Dec 2026): 1; the balloons and the writing 2 from 10 rounds (10 letters picked); a story by its
+    level: easy (1-3) 2, medium (4-6) 4, hard (7-8) 8. */
+export const PRIZE = { game: 1, many: 2, manyRounds: 10, story: [2, 4, 8] };
 /** No stars and no prize below this share of items done without guessing (see itemCredit). */
 export const PARTIAL = 0.5;
+
+/** A finished game: its rounds, the rounds with a wrong answer, its mistakes (wrong answers; in pairs, two cards turned
+    over that do not match), the share done without guessing, and the story's level. */
+export interface GameResult { game: string; rounds: number; missedRounds: number; mistakes: number; success: number; storyLevel?: number }
+export interface Reward { stars: number; points: number }
+const both = (n: number): Reward => ({ stars: n, points: n });
+/** Stars and points 🏆 for a finished game (owner, 5 Dec 2026, both languages; the 💡 hint gives nothing, see GameHost):
+    - 🎈 balloons: the prize, but nothing when more than half the rounds had a mistake (2 of 3);
+    - 🃏 pairs: 1, but nothing above 7 mistakes;
+    - 🕵️ detective, 🧩 puzzle: the prize with at most one mistake, half with 2-3, nothing from 4;
+    - ✍️ writing: the prize when at least half was done without guessing, the points only with no mistake;
+    - ❓ missing letter, 🧁 bakery, 🐸 syllable hop: 1 and 1 with at most one mistake, the star alone with 2-3,
+      nothing from 4. */
+export function gameReward(r: GameResult): Reward {
+  const prize = r.rounds >= PRIZE.manyRounds ? PRIZE.many : PRIZE.game;
+  switch (r.game) {
+    case 'balloonPop': return both(r.missedRounds * 2 > r.rounds ? 0 : prize);
+    case 'memoryMatch': return both(r.mistakes > 7 ? 0 : PRIZE.game);
+    case 'storyDetective': case 'storyPuzzle': {
+      const L = r.storyLevel ?? 1;
+      const full = PRIZE.story[L <= 3 ? 0 : L <= 6 ? 1 : 2];
+      return both(r.mistakes <= 1 ? full : r.mistakes <= 3 ? full / 2 : 0);
+    }
+    case 'letterTrace': return r.success < PARTIAL ? both(0) : { stars: prize, points: r.mistakes ? 0 : prize };
+    default: return r.mistakes <= 1 ? both(PRIZE.game) : r.mistakes <= 3 ? { stars: PRIZE.game, points: 0 } : both(0);
+  }
+}
+/** A gold coin on top (owner, 5 Dec 2026): a story game, the detective or the puzzle, finished with no mistake at all. */
+export const goldCoins = (game: string, mistakes: number, hinted: boolean): number =>
+  (game === 'storyDetective' || game === 'storyPuzzle') && !hinted && mistakes === 0 ? 1 : 0;
 
 export const newWallet = (gender?: Gender): Wallet => {
   const owned = starterNotebooks(gender);
@@ -32,20 +66,6 @@ export const notebookPrice = (w: Wallet): number => {
 /** An item counts as done without guessing when a single choice (a question, a letter) was right on the first try, or a
     task of several steps (order cards, pop balloons, build a word) needed at most one slip or hint. */
 export const itemCredit = (singleChoice: boolean, help: 0 | 1 | 2): number => (singleChoice ? (help === 0 ? 1 : 0) : help < 2 ? 1 : 0);
-
-/** `success`: the share of items done without guessing; `story`: a golden story game. */
-export interface ActivityOutcome { items: number; independentOk: number; success: number; review: boolean; mastered: number; story?: boolean }
-/** Nothing unless at least partly successful (no reward for guessing). Then 1 (a story 3), +1 (a story +2) when ≥ 80 %
-    was answered without help, +1 for a review, +3 per newly mastered skill. */
-export function activityStars(o: ActivityOutcome): number {
-  if (o.items === 0 || o.success < PARTIAL) return 0;
-  let s = o.story ? STARS.story : STARS.activity;
-  if (o.independentOk / o.items >= 0.8) s += o.story ? STARS.storyBonus : STARS.independentBonus;
-  if (o.review) s += STARS.review;
-  return s + o.mastered * STARS.mastery;
-}
-/** The story games' special prize: a golden envelope, only for a story that was at least partly understood. */
-export const goldenPrize = (o: ActivityOutcome): boolean => !!o.story && o.items > 0 && o.success >= PARTIAL;
 
 export const notebookFull = (w: Wallet, id: string): boolean => (w.stickers[id]?.filter((s) => !s.endsWith(':gold')).length ?? 0) >= NOTEBOOK[id].stickers.length;
 export const progress = (w: Wallet, id: string) => ({ have: w.stickers[id]?.filter((s) => !s.endsWith(':gold')).length ?? 0, total: NOTEBOOK[id].stickers.length });

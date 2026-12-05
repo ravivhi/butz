@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { createProfile, go, switchProfile, useProfile, useStore } from '../state/store';
-import { Big, Card, Screen, StarPill, Txt } from '../ui/kit';
+import { Big, Card, CoinPill, Screen, Txt } from '../ui/kit';
 import { Butz } from '../ui/Butz';
 import { Sprite } from '../ui/PetStage';
 import { EggIcon, NewEggCard, PetBox, PointsPill } from './Pets';
 import { FONT, ROW, useLayout, usePalette } from '../ui/theme';
 import { RATE, onSpeechInfo, say, speechInfo } from '../services/speech';
 import { PETS } from '../engine/content/pets';
-import { eggsOpen, petStatus, untoldEggs } from '../engine/pets';
+import { eggWaiting as anEggWaits, petStatus, untoldEggs } from '../engine/pets';
 import { APP_NAME, BUTZ, g, type Gender, type Trick } from '../engine/phrases';
 import { P, T } from '../ui/i18n';
 
@@ -50,7 +50,9 @@ export function Home() {
   const bigW = Math.min(s(360), landscape ? (w - s(60)) / 2 : w - s(40));
   const [petsH, setPetsH] = useState(0);
   // an egg to hatch (new, or still waiting) makes the pets button glow
-  const eggWaiting = eggsOpen(p.pets.points) > Object.keys(p.pets.pets).length;
+  const eggWaiting = anEggWaits(p.pets);
+  // the gold coins show once there are some (or a golden egg was bought): they are for the golden pets
+  const showGold = (p.wallet.gold ?? 0) > 0 || !!p.pets.bought?.length;
   // Butz on Home: with pets he stands by their carton and says one of his baby lines (each with its own move), and on
   // every other line he calls his name; before the first pet, the first tap explains and later taps pick the explanation or
   // one of his funny lines
@@ -86,7 +88,7 @@ export function Home() {
   return (
     <Screen testID="home">
       <View style={{ flexDirection: ROW, alignItems: 'center', justifyContent: 'space-between', gap: s(8), padding: s(12) }}>
-        {/* a long name gives way, so the high score, the stars and the parents button always fit */}
+        {/* a long name gives way, so the high score, the coins and the parents button always fit */}
         <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(8), flexShrink: 1 }}>
           <View testID="avatar" accessibilityLabel={p.name} style={{ width: s(50), height: s(50), alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: s(28) }}>{p.avatar}</Text>
@@ -96,7 +98,8 @@ export function Home() {
         <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(10) }}>
           {/* the high score: a point for every game won without a mistake */}
           <PointsPill n={p.pets.points} />
-          <StarPill n={p.wallet.stars} />
+          <CoinPill n={p.wallet.stars} />
+          {showGold ? <CoinPill n={p.wallet.gold ?? 0} kind="gold" /> : null}
           {/* top-left: the parents area, behind a multiplication question */}
           <Pressable testID="nav-parent" accessibilityRole="button" accessibilityLabel={T.parents} onPress={() => go({ name: 'gate' })}
             style={{ width: s(48), height: s(48), alignItems: 'center', justifyContent: 'center', opacity: 0.85 }}>

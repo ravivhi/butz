@@ -8,7 +8,9 @@ export type Ha = [at: number, dur: number, from: number, to: number, vowel: Vowe
 /** How the body laughs: leaning back (degrees), a hop and a squash on every "ha" (stage units), rocking side to side
     (degrees, every other "ha"), and a jelly wobble (sideways squash). */
 export interface LaughStyle { lean: number; hop: number; squash: number; rock: number; jelly?: number }
-export interface Laugh { has: Ha[]; style: LaughStyle; snort?: number; sparkle?: boolean }
+/** `yay`: a golden pet's long, high "yaaay!" (one sung syllable gliding y-a-ay) with a big jump and a shower of glints
+    (owner, 5 Dec 2026), instead of "ha"s. */
+export interface Laugh { has: Ha[]; style: LaughStyle; snort?: number; sparkle?: boolean; yay?: boolean }
 
 /** `n` "ha"s from `at`, `gap` apart, each `dur` long; the pitch steps from `f0` by `step` per "ha" (and slides by `slide`
     inside each). */
@@ -42,6 +44,10 @@ export const LAUGHS: Record<string, Laugh> = {
   tiko: { has: run(3, 0.05, 0.27, 0.13, 390, -15, -30, 'e'), style: { lean: -4, hop: 0, squash: 0.1, rock: 0 } },
   // the alpaca: a hummed "hm" and then "he-he-he", swaying
   fluffy: { has: [[0.04, 0.12, 560, 600, 'u'], ...run(3, 0.22, 0.14, 0.09, 640, -20, -30, 'e')], style: { lean: -6, hop: 0.03, squash: 0.05, rock: 6 } },
+  // the golden pets: a girly baby "yaaay!", each a little higher
+  goldie: { has: [[0.03, 0.8, 760, 980, 'a']], yay: true, sparkle: true, style: { lean: 0, hop: 0.55, squash: 0.14, rock: 0 } },
+  zohara: { has: [[0.03, 0.8, 840, 1060, 'a']], yay: true, sparkle: true, style: { lean: 0, hop: 0.55, squash: 0.14, rock: 0 } },
+  paz: { has: [[0.03, 0.8, 700, 920, 'a']], yay: true, sparkle: true, style: { lean: 0, hop: 0.55, squash: 0.14, rock: 0 } },
 };
 
 /** How long a laugh lasts, in seconds (its last "ha" or snort, and a moment to settle). */

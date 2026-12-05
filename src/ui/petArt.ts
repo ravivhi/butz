@@ -96,4 +96,23 @@ export const ART: Record<string, Record<ArtKind, Art>> = {
     food: { src: require('../../assets/pets/food-fluffy.png'), w: 81, h: 100 },
     toy: { src: require('../../assets/pets/toy-fluffy.png'), w: 89, h: 121 },
   },
+  // the golden pets (scripts/gild-pets.py)
+  goldie: {
+    egg: { src: require('../../assets/pets/egg-goldie.png'), w: 113, h: 157 },
+    pet: { src: require('../../assets/pets/pet-goldie.png'), w: 117, h: 185 },
+    food: { src: require('../../assets/pets/food-goldie.png'), w: 100, h: 111 },
+    toy: { src: require('../../assets/pets/toy-goldie.png'), w: 106, h: 113 },
+  },
+  zohara: {
+    egg: { src: require('../../assets/pets/egg-zohara.png'), w: 123, h: 163 },
+    pet: { src: require('../../assets/pets/pet-zohara.png'), w: 126, h: 214 },
+    food: { src: require('../../assets/pets/food-zohara.png'), w: 97, h: 99 },
+    toy: { src: require('../../assets/pets/toy-zohara.png'), w: 109, h: 122 },
+  },
+  paz: {
+    egg: { src: require('../../assets/pets/egg-paz.png'), w: 133, h: 156 },
+    pet: { src: require('../../assets/pets/pet-paz.png'), w: 153, h: 209 },
+    food: { src: require('../../assets/pets/food-paz.png'), w: 116, h: 96 },
+    toy: { src: require('../../assets/pets/toy-paz.png'), w: 133, h: 112 },
+  },
 };

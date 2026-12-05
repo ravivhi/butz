@@ -18,7 +18,7 @@ export const EN_GAMES: GameDef[] = [
   G('storyPuzzle', '#FFB300', 'Story Puzzle', '🧩', 'sequence', ['COMP.seq'], 'Read the story by yourself. Then put the sentences in the order they happened. You can go back to the story 📖.', 1),
   G('balloonPop', '#8E24AA', 'Letter Balloons', '🎈', 'findTap', ['L.*'], 'The capital letter is at the top. Pop every balloon with the same letter as a small letter!', 3, true),
   G('memoryMatch', '#00ACC1', 'Letter Pairs', '🃏', 'memory', ['L.*'], 'Turn over two cards. Find a pair: a capital letter and the same small letter.', 2),
-  G('letterTrace', '#5C6BC0', 'Writing Letters', '✍️', 'trace', ['WRITE'], 'Write the letter with your finger: start at the red dot and follow the line. First the capital letter, then the small letter.', 4, true),
+  G('letterTrace', '#5C6BC0', 'Writing Letters', '✍️', 'trace', ['WRITE'], 'Write the letter with your finger: start at the red dot and follow the line. First the capital letter, then the small letter.', 3, true),
   G('wordBakery', '#F4511E', 'Word Bakery', '🧁', 'build', ['W2', 'W3'], 'Butz ordered a cake in the shape of a word! Look at the picture and put the parts of the word in order.', 4),
   G('missingLetter', '#E53935', 'The Missing Letter', '❓', 'build', ['L.*'], 'Which letters are missing in the word? Look at the picture and choose a letter for every empty box.', 4),
 ];

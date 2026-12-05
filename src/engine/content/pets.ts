@@ -1,4 +1,4 @@
-/* The pets (חַיּוֹת הַמַּחְמָד): 13 collectible pets, each with its egg, favourite food and favourite toy, and the short
+/* The pets (חַיּוֹת הַמַּחְמָד): 13 collectible pets and 3 golden ones (bought with gold coins), each with its egg, favourite food and favourite toy, and the short
    lines of the pets area. Art: assets/pets/{egg,pet,food,toy}-<id>.png, cut from docs/pets/board.png by
    scripts/cut-pets.py (a new pet: docs/pets/HOW-TO-MAKE-PETS.md). The pets area is silent and uses as few words as possible (request of 1 Dec 2026): one or
    two words per button, no text during an animation, never hunger, sadness or "must". Lines said to the child are
@@ -22,6 +22,8 @@ export interface PetInfo {
   spark: string[];
   taps: TapMove[];
   toyMove: ToyMove;
+  /** a golden pet (owner, 5 Dec 2026): its egg's price in gold coins (its eggs open one after another, not by points) */
+  gold?: number;
 }
 
 const LIST: PetInfo[] = [
@@ -38,9 +40,17 @@ const LIST: PetInfo[] = [
   { id: 'oliver', name: 'אוֹלִיבֶר', gender: 'm', food: 'קְרֶקֶרֵי כּוֹכָבִים', toy: 'טֶלֶסְקוֹףּ קְסָמִים', color: '#F1E4D6', spark: ['⭐'], taps: ['flip', 'jump', 'wiggle'], toyMove: 'stars' },
   { id: 'tiko', name: 'טִיקוֹ', gender: 'm', food: 'אֲבַטִּיחַ', toy: 'סְקֵיטְבּוֹרְד', color: '#DDF5DC', spark: ['🍃'], taps: ['squish', 'dance', 'spin'], toyMove: 'ride' },
   { id: 'fluffy', name: 'פְלַאפִי', gender: 'f', food: 'קַאפְּקֵיק תּוּת', toy: 'תֵּבַת נְגִינָה', color: '#FFF1DC', spark: ['💕'], taps: ['jump', 'wiggle', 'dance'], toyMove: 'notes' },
+  // the golden pets: shiny gold versions of the bear, the unicorn and the dragon (scripts/gild-pets.py)
+  { id: 'goldie', name: 'גּוֹלְדִּי', gender: 'f', food: 'עוּגִיּוֹת זָהָב', toy: 'כַּדּוּר זָהָב', color: '#FFF3C4', spark: ['✨', '💛'], taps: ['jump', 'spin', 'dance'], toyMove: 'toss', gold: 5 },
+  { id: 'zohara', name: 'זָהֳרָה', gender: 'f', food: 'עוּגִיּוֹת נוֹצְצוֹת', toy: 'עֲפִיפוֹן זָהָב', color: '#FFF0CC', spark: ['✨', '🌟'], taps: ['spin', 'float', 'jump'], toyMove: 'fly', gold: 15 },
+  { id: 'paz', name: 'פָּז', gender: 'm', food: 'פֵּרוֹת זָהָב', toy: 'בּוּעוֹת זָהָב', color: '#FFEBB8', spark: ['✨', '🌟'], taps: ['jump', 'spin', 'flip'], toyMove: 'bubbles', gold: 30 },
 ];
 
 export const PETS: PetInfo[] = LIST.map((p) => ({ ...p, name: p.name.normalize('NFC'), food: p.food.normalize('NFC'), toy: p.toy.normalize('NFC') }));
+
+/** The regular pets (their eggs open with points) and the golden ones (bought with gold coins, one after another). */
+export const REGULAR = PETS.filter((p) => !p.gold);
+export const GOLDEN = PETS.filter((p) => p.gold);
 
 export const PET: Record<string, PetInfo> = Object.fromEntries(PETS.map((p) => [p.id, p]));
 
@@ -66,14 +76,18 @@ export const PET_SAY = {
   yum: ['יַאמִי!', 'טָעִים!'],
   eating: ['בְּתֵאָבוֹן!', 'יַאמִי!', 'עוֹד בִּיס!'],
   fun: ['אֵיזֶה כֵּיף!', 'שׁוּב!'],
-  noStars: 'חֲסֵרִים כּוֹכָבִים',
+  noStars: 'חֲסֵרִים מַטְבְּעוֹת',
+  /** a golden egg: how to earn gold coins (shown when it is tapped) */
+  goldEgg: ['בֵּיצַת זָהָב! קוֹנִים אוֹתָהּ בְּמַטְבְּעוֹת זָהָב. מַטְבֵּעַ זָהָב מְקַבְּלִים עַל בַּלַּשׁ הַסִּפּוּרִים אוֹ עַל פָּאזֶל הַסִּפּוּר בְּלִי אַף טָעוּת!', 'בֵּיצַת זָהָב! קוֹנִים אוֹתָהּ בְּמַטְבְּעוֹת זָהָב. מַטְבֵּעַ זָהָב מְקַבְּלִים עַל בַּלַּשׁ הַסִּפּוּרִים אוֹ עַל פָּאזֶל הַסִּפּוּר בְּלִי אַף טָעוּת!'] as G2,
+  goldEggLocked: 'קֹדֶם בּוֹקְעִים אֶת בֵּיצַת הַזָּהָב שֶׁלִּפְנֶיהָ.',
+  buy: 'לִקְנוֹת!',
   grew: ['גָּדַלְנוּ!', 'וָואו!'],
   big: { m: 'עַכְשָׁיו אֲנִי גָּדוֹל!', f: 'עַכְשָׁיו אֲנִי גְּדוֹלָה!' } as ByPet<G2>,
   yay: 'אֵיזֶה כֵּיף!',
   newEgg: 'בֵּיצָה חֲדָשָׁה!',
   newEggFriend: ['יֵשׁ לְךָ חָבֵר חָדָשׁ!', 'יֵשׁ לָךְ חָבֵר חָדָשׁ!'] as G2,
   see: 'לִרְאוֹת!',
-  allStarsGone: 'כָּל הַכּוֹכָבִים נִגְמְרוּ!',
+  allStarsGone: 'כָּל הַמַּטְבְּעוֹת נִגְמְרוּ!',
   goOn: 'בּוֹאוּ נַמְשִׁיךְ!',
   nice: 'אֵיזֶה יֹפִי!',
   fancy: { m: 'אֵיזֶה יָפֶה!', f: 'אֵיזוֹ יָפָה!' } as ByPet<string>,

@@ -72,6 +72,18 @@ const laughMotion = (id: string, l: Laugh): Motion => {
   };
 };
 
+/** A golden pet tickled (owner, 5 Dec 2026): a big jump with a sung "yaaay!", a golden flash and a shower of glints. */
+const yayMotion = (id: string, l: Laugh): Motion => ({
+  d: laughLength(l) * 1000,
+  y: K([0, 0], [0.12, 0.02], [0.45, -l.style.hop], [0.78, 0], [0.86, -0.06], [1, 0]),
+  sy: K([0, 1], [0.12, 1 - l.style.squash], [0.3, 1.12], [0.45, 1], [0.78, 0.9], [0.86, 1.03], [1, 1]),
+  sx: K([0, 1], [0.12, 1 + l.style.squash], [0.3, 0.9], [0.45, 1], [0.78, 1.08], [0.86, 0.98], [1, 1]),
+  r: K([0, 0], [0.3, -8], [0.45, 0], [0.6, 8], [0.78, 0], [1, 0]),
+  glow: K([0, 0], [0.35, 0.9], [0.7, 0.5], [1, 0]),
+  sparks: [{ at: 0.3, kind: ['✨', '🌟', '💛'], n: 12, ring: true }, { at: 0.5, kind: ['✨', '⭐'], n: 8, ring: true }, { at: 0.8, kind: ['✨'], n: 6 }],
+  sounds: [{ at: 0, play: () => petLaugh(id) }],
+});
+
 /** Where the mouth is, per stage (from the stage's middle): a baby sits low in its shell, a grown pet is tall. */
 const MOUTH: [number, number][] = [[0.03, 0.1], [0.03, -0.04], [0.03, -0.16]];
 /** Eating: the food flies to the mouth in an arc, three bites (crumbs fly, the cheeks puff), a happy hop and hearts. */
@@ -214,6 +226,59 @@ export function Sprite({ id, kind, size, dim = false, shadow = false, testID }: 
   const a = artOf(id, kind);
   const k = size / Math.max(a.w, a.h);
   return <Image testID={testID} source={a.src} resizeMode="contain" style={{ width: a.w * k, height: a.h * k, opacity: dim ? 0.38 : shadow ? 0.55 : 1, ...(shadow ? { tintColor: '#5B4A86' } : null) }} />;
+}
+
+/** Where the glints of a golden pet or egg twinkle (fractions of its picture), and the glint itself. */
+const GLINTS: Record<'pet' | 'egg', [number, number, number][]> = {
+  pet: [[0.3, 0.28, 0.16], [0.74, 0.2, 0.12], [0.62, 0.62, 0.14], [0.32, 0.78, 0.1]],
+  egg: [[0.32, 0.26, 0.2], [0.72, 0.44, 0.15], [0.44, 0.74, 0.13]],
+};
+const GLINT = 'M10,0 L12,8 L20,10 L12,12 L10,20 L8,12 L0,10 L8,8 Z';
+/** The shine of a golden pet or egg (owner, 5 Dec 2026): little four-pointed glints twinkling one after another over a
+    picture `w` × `h` (still, and fainter, when motion is reduced). */
+export function GoldShine({ w, h, kind = 'pet', testID }: { w: number; h: number; kind?: 'pet' | 'egg'; testID?: string }) {
+  const reduced = useSettings().reducedMotion;
+  const spots = GLINTS[kind];
+  const vals = useRef(spots.map(() => new Animated.Value(reduced ? 0.6 : 0))).current;
+  useEffect(() => {
+    if (reduced) return;
+    const loops = vals.map((v, i) => Animated.loop(Animated.sequence([
+      Animated.delay(i * 520),
+      Animated.timing(v, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+      Animated.timing(v, { toValue: 0, duration: 520, easing: Easing.in(Easing.quad), useNativeDriver: native }),
+      Animated.delay((spots.length - 1 - i) * 520 + 600),
+    ])));
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [reduced]); // eslint-disable-line react-hooks/exhaustive-deps
+  const m = Math.min(w, h);
+  return (
+    <View pointerEvents="none" testID={testID} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }}>
+      {spots.map(([fx, fy, fs], i) => {
+        const g = m * fs;
+        return (
+          <Animated.View key={i} style={{ position: 'absolute', left: fx * w - g / 2, top: fy * h - g / 2, width: g, height: g, opacity: vals[i],
+            transform: [{ scale: vals[i].interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }, { rotate: vals[i].interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }}>
+            <Svg width={g} height={g} viewBox="0 0 20 20"><Path d={GLINT} fill="#FFFFFF" stroke="#FFD54F" strokeWidth={0.8} /></Svg>
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A golden pet's egg: gold, glowing and twinkling (it stands out among the eggs). */
+export function GoldEgg({ id, size, dim = false }: { id: string; size: number; dim?: boolean }) {
+  const a = ART[id].egg;
+  const k = size / Math.max(a.w, a.h);
+  const w = a.w * k, h = a.h * k;
+  return (
+    <View testID={'gold-egg-' + id} style={{ width: w, height: h }}>
+      {dim ? null : <View pointerEvents="none" style={{ position: 'absolute', left: -w * 0.18, top: -h * 0.12, width: w * 1.36, height: h * 1.24, borderRadius: w, backgroundColor: '#FFE27A', opacity: 0.45 }} />}
+      <Sprite id={id} kind="egg" size={size} dim={dim} />
+      {dim ? null : <GoldShine w={w} h={h} kind="egg" />}
+    </View>
+  );
 }
 
 let clipSeq = 0;
@@ -404,7 +469,11 @@ export function PetStage({ id, stage, size, act, onDone, tappable = true, shell 
   // a new act from the screen (before the stage effect, so growing starts from the old size)
   useEffect(() => {
     if (!act) return;
-    if (act.kind === 'tickle') { if (!busy.current) run(LAUGHS[id] ? laughMotion(id, LAUGHS[id]) : TAP.wiggle, 'tap'); return; }
+    if (act.kind === 'tickle') {
+      const l = LAUGHS[id];
+      if (!busy.current) run(l ? (l.yay ? yayMotion(id, l) : laughMotion(id, l)) : TAP.wiggle, 'tap');
+      return;
+    }
     if (act.kind === 'grow') run(growMotion(act.from, act.to), 'grow');
     else if (act.kind === 'wear') {
       const p = clothesAnchor(id, stage, act.item, boxOf(stageArt(id, stage))) ?? { x: size / 2, y: size / 2 };
@@ -511,6 +580,10 @@ export function PetStage({ id, stage, size, act, onDone, tappable = true, shell 
     <>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: size * 0.25, top: size * 0.92, width: size * 0.5, height: size * 0.08, borderRadius: size,
         backgroundColor: 'rgba(36,48,74,0.10)', opacity: n.air, transform: [{ scaleX: n.shadow }, { scaleY: n.shadow }] }} />
+      {pet.gold ? (
+        // a golden pet glows softly where it stands
+        <View pointerEvents="none" style={{ position: 'absolute', left: box.left + box.w * 0.02, top: box.top + box.h * 0.2, width: box.w * 0.96, height: box.h * 0.8, borderRadius: size, backgroundColor: '#FFE27A', opacity: 0.18 }} />
+      ) : null}
       {n.glow ? (
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: size * 0.05, top: size * 0.05, width: size * 0.9, height: size * 0.9, borderRadius: size,
           backgroundColor: '#FFF6B0', opacity: n.glow, transform: [{ scale: t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.6, 1.25, 1] }) }] }} />
@@ -524,6 +597,7 @@ export function PetStage({ id, stage, size, act, onDone, tappable = true, shell 
         ) : null}
         <Animated.Image testID={`pet-look-${stage}`} source={art.src} resizeMode="contain"
           style={{ position: 'absolute', left: box.left, top: box.top, width: box.w, height: box.h, opacity: n.swap ?? 1 }} />
+        {pet.gold && !grow ? <View pointerEvents="none" style={{ position: 'absolute', left: box.left, top: box.top }}><GoldShine w={box.w} h={box.h} testID="gold-shine" /></View> : null}
         {!grow && outfit?.length ? <Clothes pet={id} look={stage} items={outfit} box={box} size={size} layer="front" /> : null}
       </Animated.View>
       {shell && stage === 0 && !grow ? (

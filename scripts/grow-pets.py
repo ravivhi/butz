@@ -37,6 +37,10 @@ PETS = {
     "oliver": dict(head=(0.52, 0.32, 0.35), neck=0.55, top=(0.52, 0.09), eyes=((0.42, 0.33), (0.70, 0.33)), tie=(0.53, 0.52), shirt=(0.52, 0.72, 0.42, 0.25), feet=((0.42, 0.92), (0.66, 0.92)), foot=0.13),
     "tiko": dict(head=(0.60, 0.28, 0.35), neck=0.52, top=(0.60, 0.05), eyes=((0.43, 0.24), (0.80, 0.24)), tie=(0.60, 0.52), shirt=(0.62, 0.68, 0.35, 0.25), feet=((0.38, 0.92), (0.78, 0.92)), foot=0.15),
     "fluffy": dict(head=(0.60, 0.32, 0.33), neck=0.50, top=(0.58, 0.13), eyes=((0.45, 0.30), (0.80, 0.30)), tie=(0.58, 0.52), shirt=(0.55, 0.72, 0.48, 0.22), feet=((0.38, 0.96), (0.76, 0.96)), foot=0.14),
+    # the golden pets are gold copies of the bear, the unicorn and the dragon (scripts/gild-pets.py): their landmarks
+    "goldie": dict(head=(0.53, 0.30, 0.42), neck=0.52, top=(0.52, 0.08), eyes=((0.40, 0.29), (0.76, 0.28)), tie=(0.58, 0.62), shirt=(0.55, 0.73, 0.50, 0.20), feet=((0.42, 0.92), (0.82, 0.88)), foot=0.18),
+    "zohara": dict(head=(0.66, 0.38, 0.30), neck=0.57, top=(0.62, 0.17), eyes=((0.57, 0.39), (0.90, 0.36)), tie=(0.66, 0.57), shirt=(0.58, 0.72, 0.42, 0.22), feet=((0.42, 0.91), (0.78, 0.91)), foot=0.16),
+    "paz": dict(head=(0.62, 0.31, 0.27), neck=0.50, top=(0.62, 0.14), eyes=((0.58, 0.35), (0.86, 0.30)), tie=(0.66, 0.50), shirt=(0.62, 0.66, 0.38, 0.26), feet=((0.53, 0.90), (0.85, 0.90)), foot=0.15),
 }
 
 # s: head bulge (>0 bigger, <0 smaller) at its centre; ky/kx: body height/width below the neck; tint: colours
@@ -50,6 +54,7 @@ MOUTH = {
     "bobo": (0.70, 0.46), "mimi": (0.60, 0.545), "pingo": (0.61, 0.40), "fifi": (0.65, 0.46), "luna": (0.76, 0.50),
     "splash": (0.73, 0.60), "sunny": (0.62, 0.43), "twinkle": (0.60, 0.57), "bubbles": (0.64, 0.40), "coco": (0.60, 0.42),
     "oliver": (0.58, 0.38), "tiko": (0.62, 0.37), "fluffy": (0.62, 0.42),
+    "goldie": (0.60, 0.42), "zohara": (0.76, 0.50), "paz": (0.70, 0.46),
 }
 # the paw that holds things (the outer one: a hand, a wing or flipper tip, a fin, or the middle of a front leg), as an
 # ellipse (x, y, rx, ry) on the young picture; the app draws this bit of the picture again over a held thing
@@ -59,6 +64,7 @@ PAW = {
     "sunny": (0.90, 0.42, 0.06, 0.05), "twinkle": (0.87, 0.37, 0.06, 0.06), "bubbles": (0.85, 0.53, 0.05, 0.045),
     "coco": (0.88, 0.68, 0.06, 0.06), "oliver": (0.94, 0.45, 0.05, 0.05), "tiko": (0.90, 0.60, 0.05, 0.05),
     "fluffy": (0.72, 0.80, 0.07, 0.06),
+    "goldie": (0.88, 0.68, 0.06, 0.06), "zohara": (0.83, 0.74, 0.06, 0.06), "paz": (0.915, 0.675, 0.05, 0.045),
 }
 PAD = 0.25  # room around the picture while warping (cropped afterwards)
 

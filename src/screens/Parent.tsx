@@ -12,7 +12,7 @@ import { gameLevel, maxLevel } from '../engine/learner';
 import { makeRng } from '../engine/rng';
 import { LANGS, PACKS, type Lang } from '../engine/pack';
 import { back, go, home, isLocked, knownFor, learnerOf, replace, setLanguage, toggleLock, useProfile, type Profile } from '../state/store';
-import { Big, Card, Screen, TopBar, Txt } from '../ui/kit';
+import { Big, Card, CoinAmount, Screen, TopBar, Txt } from '../ui/kit';
 import { ROW, useLayout, usePalette } from '../ui/theme';
 import { LANG, P, T } from '../ui/i18n';
 import { stopSpeech } from '../services/speech';
@@ -160,7 +160,7 @@ export function ParentArea() {
             </View>
             <View style={{ flexDirection: ROW, justifyContent: 'center', gap: s(16), flexWrap: 'wrap' }}>
               <Txt size={16} font="uiMed">{`⏱️ ${sum.weekMin} ${T.min}`}</Txt>
-              <Txt size={16} font="uiMed">{`⭐ ${sum.weekStars}`}</Txt>
+              <CoinAmount n={sum.weekStars} size={16} testID="week-coins" />
               {sum.weekRate !== null ? <Txt size={16} font="uiMed">{`✅ ${Math.round(sum.weekRate * 100)}%`}</Txt> : null}
             </View>
           </Card>

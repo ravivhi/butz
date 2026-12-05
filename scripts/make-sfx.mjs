@@ -92,10 +92,39 @@ function voice(buf, start, dur, f0, f1, vowel, vol) {
   hiss(buf, start, 0.035, vol * 0.9, 3000);
 }
 const laugh = (l) => make(laughLength(l), (b) => {
-  for (const [at, dur, f0, f1, v] of l.has) voice(b, at, dur, f0, f1, v, 0.34);
+  if (l.yay) { for (const [at, dur, f0, f1] of l.has) yay(b, at, dur, f0, f1, 0.34); } else for (const [at, dur, f0, f1, v] of l.has) voice(b, at, dur, f0, f1, v, 0.34);
   if (l.snort) hiss(b, l.snort, 0.12, 0.6, 700);
-  if (l.sparkle) l.has.forEach(([at], i) => bell(b, at + 0.03, 0.25, [2637, 3136, 3520, 2794][i % 4], 0.03));
+  if (l.sparkle) (l.yay ? [0.1, 0.25, 0.4, 0.55, 0.7] : l.has.map(([at]) => at)).forEach((at, i) => bell(b, at + 0.03, 0.3, [2637, 3136, 3520, 2794, 4186][i % 5], l.yay ? 0.035 : 0.03));
 });
+
+/** A sung "yaaay!": the vowel glides y (i) → a → ay (e, i) while the pitch rises from `f0` to `f1` and falls back a little. */
+function yay(buf, start, dur, f0, f1, vol) {
+  const n = Math.floor(dur * RATE), s0 = Math.floor(start * RATE);
+  // [time 0-1, formants] stops; the formants in between are mixed
+  const path = [[0, FORMANTS.i], [0.12, FORMANTS.a], [0.62, FORMANTS.a], [0.82, FORMANTS.e], [1, FORMANTS.i]];
+  const at = (t) => {
+    const j = Math.max(0, path.findIndex(([pt], k) => k > 0 && t <= pt) - 1);
+    const [t0, A] = path[j], [t1, B] = path[j + 1] ?? path[j];
+    const u = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
+    return A.map(([F, bw, w], k) => [F + (B[k][0] - F) * u, bw + (B[k][1] - bw) * u, w + (B[k][2] - w) * u]);
+  };
+  let phase = 0;
+  for (let i = 0; i < n && s0 + i < buf.length; i++) {
+    const t = i / n;
+    const rise = t < 0.55 ? Math.sin((t / 0.55) * Math.PI / 2) : 1 - 0.25 * ((t - 0.55) / 0.45);
+    const f = (f0 + (f1 - f0) * rise) * (1 + 0.02 * Math.sin((2 * Math.PI * 6 * i) / RATE));
+    phase += f / RATE;
+    const fm = at(t);
+    let v = 0, norm = 0;
+    for (let k = 1; k * f < 5500; k++) {
+      let a = 0.12 / k;
+      for (const [F, bw, w] of fm) a += w * Math.exp(-((k * f - F) ** 2) / (2 * bw * bw));
+      v += a * Math.sin(2 * Math.PI * k * phase);
+      norm += a;
+    }
+    buf[s0 + i] += (v / norm) * vol * Math.min(1, i / (0.03 * RATE)) * Math.min(1, (1 - t) / 0.25);
+  }
+}
 
 const sounds = {
   tap: make(0.06, (b) => tone(b, 0, 0.05, 1300, 1100, 0.25)),
@@ -131,6 +160,11 @@ const sounds = {
   egg: make(1.0, (b) => {
     glide(b, 0, 0.2, 600, 900, 0.08);
     bell(b, 0.14, 0.5, 1319, 0.12); bell(b, 0.29, 0.55, 1976, 0.12); bell(b, 0.44, 0.45, 2637, 0.06);
+  }),
+  // a gold coin (a perfect story game, owner 5 Dec 2026): a bright "ching" with a shimmer
+  gold: make(1.1, (b) => {
+    bell(b, 0, 0.7, 1976, 0.16); bell(b, 0.08, 0.8, 2637, 0.14);
+    [3136, 3520, 4186, 3520, 4186].forEach((f, i) => bell(b, 0.25 + i * 0.07, 0.35, f, 0.04));
   }),
   ...Object.fromEntries(Object.entries(LAUGHS).map(([pet, l]) => ['laugh-' + pet, laugh(l)])),
 };

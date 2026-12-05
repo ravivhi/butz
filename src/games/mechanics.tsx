@@ -25,6 +25,8 @@ export interface MechProps {
   auto: boolean;
   onRight: (o?: { stay?: boolean; quiet?: boolean }) => Promise<void>;
   onWrong: (choice?: string, lines?: string[]) => void;
+  /** a slip that only counts toward the game's prize (pairs: two cards that do not match), with no help and no sound */
+  onMiss?: () => void;
   onNext: () => void;
   replay: () => void;
 }
@@ -591,6 +593,7 @@ export function Memory(p: MechProps) {
         if (m.size === n) p.onRight({ quiet: true });
       }, 450);
     } else {
+      p.onMiss?.();
       setTimeout(() => { show([]); busy.current = false; }, 1100);
     }
   };

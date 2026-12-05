@@ -4,7 +4,7 @@ import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { dayKey, newLearner, type Learner } from '../engine/learner';
 import { newWallet, type Wallet } from '../engine/economy';
-import { newPets, type PetsState } from '../engine/pets';
+import { newPets, upgradeOutfits, type PetsState } from '../engine/pets';
 import { NOTEBOOK } from '../engine/content/stickers';
 import type { Gender } from '../engine/phrases';
 import { DEFAULT_SPINE } from '../engine/curriculum';
@@ -117,7 +117,7 @@ function migrate(p: Profile): Profile {
     spine: p.spine?.length ? p.spine : DEFAULT_SPINE,
     learner: { ...p.learner, seen: p.learner.seen ?? {} },
     playMs: p.playMs ?? {},
-    pets: p.pets ?? newPets(),
+    pets: p.pets ? upgradeOutfits(p.pets) : newPets(),
     lang: langOf(p),
     learnerEn: p.learnerEn ? { ...p.learnerEn, seen: p.learnerEn.seen ?? {} } : newLearner(),
     locked: p.locked ?? [],

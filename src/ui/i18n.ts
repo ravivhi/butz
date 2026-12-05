@@ -12,6 +12,7 @@ const HE = {
   readIt: 'קָרָאתִי!', toStory: 'לַסִּפּוּר', backToGame: 'חֲזָרָה', jump: 'קְפֹץ!',
   script: { print: '🔤 דְּפוּס', cursive: '✍️ כְּתָב', upper: '🔠 ABC', lower: '🔡 abc' },
   parents: 'בקרת הורים',
+  silverCoins: 'מטבעות כסף', goldCoins: 'מטבעות זהב',
   noVoice: (butz: string) => `🔈 להורים: לא נמצא במכשיר קול עברי, ולכן ${butz} לא יכול לדבר. ` +
     'iPhone/iPad: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← עברית. ' +
     'Android (גם Xiaomi): הגדרות ← חיפוש "טקסט לדיבור" ← מנוע מועדף: Google ← התקנת קול עברית. במחשב: פתחו ב-Edge.',
@@ -25,7 +26,7 @@ const HE = {
   legend: '🟢 מצליח · 🟡 מתרגל · 🔴 מתקשה · 🔵 רק התחיל · ●●○ הרמה במשחק · 💡 תשובה עם רמז נחשבת כלא הצלחה',
   levelOf: (l: number, max: number) => `רמה ${l} מתוך ${max}`,
   previewNote: '👀 דוגמה ברמה הנוכחית. אפשר לנסות; שום דבר לא נשמר.', noExample: 'אין דוגמה כרגע', anotherExample: 'דוגמה נוספת',
-  language: 'שפת המשחק', languageNote: 'הכוכבים, הנקודות וחיות המחמד משותפים לשתי השפות. ההתקדמות נשמרת לכל שפה בנפרד.',
+  language: 'שפת המשחק', languageNote: 'מטבעות הכסף והזהב, הנקודות וחיות המחמד משותפים לשתי השפות. ההתקדמות נשמרת לכל שפה בנפרד.',
   lock: 'נעילה', locked: '🔒 נעול', open: '🔓 פתוח', lockNote: 'משחק נעול לא מופיע ברשימת המשחקים. משחק אחד לפחות נשאר פתוח.',
 };
 for (const [k, v] of Object.entries(HE)) if (typeof v === 'string') (HE as Record<string, unknown>)[k] = v.normalize('NFC');
@@ -37,6 +38,7 @@ const EN: typeof HE = {
   readIt: 'I read it!', toStory: 'Story', backToGame: 'Back', jump: 'Jump!',
   script: HE.script,
   parents: 'Parent control',
+  silverCoins: 'silver coins', goldCoins: 'gold coins',
   noVoice: (butz: string) => `🔈 For parents: there is no English voice on this device, so ${butz} cannot talk. ` +
     'iPhone/iPad: Settings → Accessibility → Spoken Content → Voices → English. ' +
     'Android (Xiaomi too): Settings → search "Text-to-speech" → preferred engine: Google → install an English voice. On a computer: open the app in Edge.',
@@ -48,7 +50,7 @@ const EN: typeof HE = {
   legend: '🟢 doing well · 🟡 practising · 🔴 finding it hard · 🔵 just started · ●●○ level in the game · 💡 an answer with a hint counts as not right',
   levelOf: (l: number, max: number) => `level ${l} of ${max}`,
   previewNote: '👀 An example at the current level. You can try it; nothing is saved.', noExample: 'No example right now', anotherExample: 'Another example',
-  language: 'Game language', languageNote: 'Stars, points and pets are shared by both languages. Progress is kept for each language.',
+  language: 'Game language', languageNote: 'Silver and gold coins, points and pets are shared by both languages. Progress is kept for each language.',
   lock: 'Lock', locked: '🔒 Locked', open: '🔓 Open', lockNote: 'A locked game is not in the games list. At least one game stays open.',
 };
 

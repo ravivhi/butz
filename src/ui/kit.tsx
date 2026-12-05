@@ -1,6 +1,7 @@
-/* Shared child-facing components: big buttons, answer tiles, top bar, progress dots, star counter, celebration burst. */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+/* Shared child-facing components: big buttons, answer tiles, top bar, progress dots, coins and their counters, celebration burst. */
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DIR, FONT, ROW, START, useLayout, usePalette, useSettings } from './theme';
 import { T } from './i18n';
@@ -162,19 +163,70 @@ export function Screen({ children, bg, testID }: { children: ReactNode; bg?: str
   );
 }
 
-/** Top bar: close/back at the start side (right in Hebrew, left in English), stars at the end, optional middle content. */
-export function TopBar({ onClose, closeEmoji = '✖️', stars, children, closeLabel = T.close }: { onClose?: () => void; closeEmoji?: string; stars?: number; children?: ReactNode; closeLabel?: string }) {
+/** Top bar: close/back at the start side (right in Hebrew, left in English), the coins at the end (silver; gold too when
+    given), optional middle content. */
+export function TopBar({ onClose, closeEmoji = '✖️', stars, gold, children, closeLabel = T.close }: { onClose?: () => void; closeEmoji?: string; stars?: number; gold?: number; children?: ReactNode; closeLabel?: string }) {
   const { s } = useLayout();
   return (
     <View style={{ flexDirection: ROW, alignItems: 'center', paddingHorizontal: s(12), paddingVertical: s(8), gap: s(10) }}>
       {onClose ? <Round emoji={closeEmoji} onPress={onClose} label={closeLabel} testID="close" size={50} /> : <View style={{ width: s(50) }} />}
       <View style={{ flex: 1, alignItems: 'center' }}>{children}</View>
-      {stars !== undefined ? <StarPill n={stars} /> : <View style={{ width: s(50) }} />}
+      {stars !== undefined || gold !== undefined ? (
+        <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(6) }}>
+          {stars !== undefined ? <CoinPill n={stars} /> : null}
+          {gold !== undefined ? <CoinPill n={gold} kind="gold" /> : null}
+        </View>
+      ) : <View style={{ width: s(50) }} />}
     </View>
   );
 }
 
-export function StarPill({ n }: { n: number }) {
+/** The star of the coins' face, centred at (cx, cy). */
+const coinStar = (cx: number, cy: number, r: number) =>
+  Array.from({ length: 10 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r;
+    return `${i ? 'L' : 'M'}${(cx + Math.cos(a) * rr).toFixed(1)},${(cy + Math.sin(a) * rr).toFixed(1)}`;
+  }).join(' ') + ' Z';
+const COIN = {
+  silver: { rim: '#C9D2DB', edge: '#5E6B78', light: '#FFFFFF', mid: '#DCE3EA', dark: '#98A5B3', mark: '#7E8B99' },
+  gold: { rim: '#F5C243', edge: '#8A5A00', light: '#FFF7CF', mid: '#FFD54A', dark: '#D99400', mark: '#B87800' },
+};
+let coinSeq = 0;
+/** A coin (owner, 5 Dec 2026): silver for the silver coins (they were stars), shiny gold for the gold coins. */
+export function Coin({ kind = 'silver', size }: { kind?: 'silver' | 'gold'; size: number }) {
+  const id = useMemo(() => `coin${++coinSeq}`, []);
+  const c = COIN[kind];
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100" testID={`coin-${kind}`}>
+      <Defs>
+        <RadialGradient id={id} cx="38%" cy="32%" r="75%">
+          <Stop offset="0" stopColor={c.light} /><Stop offset="0.5" stopColor={c.mid} /><Stop offset="1" stopColor={c.dark} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={50} cy={50} r={46} fill={c.rim} stroke={c.edge} strokeWidth={5} />
+      <Circle cx={50} cy={50} r={35} fill={`url(#${id})`} stroke={c.dark} strokeWidth={3} />
+      {/* a stamped star: a dark copy a little lower, then the face colour */}
+      <Path d={coinStar(50, 53, 19)} fill={c.mark} opacity={0.55} />
+      <Path d={coinStar(50, 51, 19)} fill={c.mid} stroke={c.mark} strokeWidth={2} strokeLinejoin="round" />
+      <Path d="M26,42 Q29,27 44,21" fill="none" stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={6} strokeLinecap="round" />
+      {kind === 'gold' ? <Path d="M80,6 L83,17 L94,20 L83,23 L80,34 L77,23 L66,20 L77,17 Z" fill="#FFFFFF" stroke="#FFE27A" strokeWidth={1.5} /> : null}
+    </Svg>
+  );
+}
+
+/** A price or an amount with its coin (silver, or gold for the golden pets). */
+export function CoinAmount({ n, kind = 'silver', size = 22, testID, plus = false }: { n: number; kind?: 'silver' | 'gold'; size?: number; testID?: string; plus?: boolean }) {
+  const { s } = useLayout();
+  return (
+    <View testID={testID} accessibilityLabel={`${n} ${kind === 'gold' ? T.goldCoins : T.silverCoins}`} style={{ flexDirection: ROW, alignItems: 'center', gap: s(size * 0.15) }}>
+      <Txt size={size} font="uiHeavy">{plus ? `+${n}` : String(n)}</Txt>
+      <Coin kind={kind} size={s(size * 1.15)} />
+    </View>
+  );
+}
+
+/** The child's silver coins (or gold coins), with a bump when they grow. */
+export function CoinPill({ n, kind = 'silver' }: { n: number; kind?: 'silver' | 'gold' }) {
   const pal = usePalette();
   const { s } = useLayout();
   const bump = useRef(new Animated.Value(1)).current;
@@ -184,8 +236,9 @@ export function StarPill({ n }: { n: number }) {
     prev.current = n;
   }, [n, bump]);
   return (
-    <Animated.View testID="stars" style={{ transform: [{ scale: bump }], flexDirection: ROW, alignItems: 'center', gap: s(4), backgroundColor: pal.yellow, borderRadius: s(30), borderWidth: s(3), borderColor: pal.line, paddingHorizontal: s(12), paddingVertical: s(4) }}>
-      <Text style={{ fontSize: s(22) }}>⭐</Text>
+    <Animated.View testID={kind === 'gold' ? 'gold' : 'stars'} accessibilityLabel={`${n} ${kind === 'gold' ? T.goldCoins : T.silverCoins}`}
+      style={{ transform: [{ scale: bump }], flexDirection: ROW, alignItems: 'center', gap: s(4), backgroundColor: kind === 'gold' ? '#FFE7A0' : '#E8EDF2', borderRadius: s(30), borderWidth: s(3), borderColor: kind === 'gold' ? '#C98A00' : pal.line, paddingHorizontal: s(10), paddingVertical: s(3) }}>
+      <Coin kind={kind} size={s(26)} />
       <Txt size={22} font="uiHeavy">{n}</Txt>
     </Animated.View>
   );

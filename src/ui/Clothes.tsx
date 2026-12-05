@@ -19,8 +19,9 @@ const GOLD = '#FFC83D', GOLD_D = '#E3A21A', WOOD = '#C08A55', WOOD_D = '#8A5A33'
 type Colors = [string, string];
 
 /** A drawing: its viewBox (vw × vh), the anchor point that sits on the landmark (for a held thing: its grip), the
-    picture in the pet's colours, and for a thing around the pet the half behind it (`back`). */
-interface Drawing { vw: number; vh: number; ax: number; ay: number; draw: (c: Colors) => ReactNode; back?: (c: Colors) => ReactNode }
+    picture in the pet's colours (`pet`: for things knitted for each pet), and for a thing around the pet the half behind
+    it (`back`). */
+interface Drawing { vw: number; vh: number; ax: number; ay: number; draw: (c: Colors, pet?: string) => ReactNode; back?: (c: Colors) => ReactNode }
 
 const star = (cx: number, cy: number, r: number) =>
   Array.from({ length: 10 }, (_, i) => {
@@ -44,38 +45,126 @@ const lenses = (c: Colors, shape: (cx: number) => ReactNode, frame: string) => (
 );
 const glint = <Path d="M16,16 Q20,10 27,10 M66,16 Q70,10 77,10" fill="none" stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={3} strokeLinecap="round" />;
 
+/** A fluffy ball: a circle with `n` soft bumps. */
+const fluff = (cx: number, cy: number, r: number, n = 11) =>
+  Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * 2 * Math.PI, b = ((i + 0.5) / n) * 2 * Math.PI;
+    const p = (ang: number, rr: number) => `${(cx + Math.cos(ang) * rr).toFixed(1)},${(cy + Math.sin(ang) * rr).toFixed(1)}`;
+    return `${i ? '' : `M${p(a, r)} `}Q${p(b, r * 1.28)} ${p(((i + 1) / n) * 2 * Math.PI, r)}`;
+  }).join(' ') + ' Z';
+
+/** The babies' wool hats (owner, 5 Dec 2026), each knitted for its pet: the pattern round it, what sits on top (the
+    dragon's spikes, the unicorn's horn, the whale's spout, the phoenix's flame, bear, fox or owl ears...), a stripe, ear
+    flaps with tassels (the penguin, and the alpaca's Andean chullo), and the pompom's colour. */
+interface Wool {
+  motif: 'scales' | 'hearts' | 'snow' | 'leaves' | 'rainbow' | 'waves' | 'zigzag' | 'stars' | 'bubbles' | 'dots' | 'hex';
+  top: 'pompom' | 'spikes' | 'horn' | 'spout' | 'flame' | 'star' | 'bearEars' | 'foxEars' | 'tufts';
+  stripe?: boolean; flaps?: boolean; pom?: string;
+}
+const WOOL: Record<string, Wool> = {
+  bobo: { motif: 'scales', top: 'spikes' },
+  mimi: { motif: 'hearts', top: 'pompom', pom: '#FFFFFF' },
+  pingo: { motif: 'snow', top: 'pompom', stripe: true, flaps: true, pom: '#FFFFFF' },
+  fifi: { motif: 'leaves', top: 'foxEars' },
+  luna: { motif: 'rainbow', top: 'horn' },
+  splash: { motif: 'waves', top: 'spout' },
+  sunny: { motif: 'zigzag', top: 'flame' },
+  twinkle: { motif: 'stars', top: 'star' },
+  bubbles: { motif: 'bubbles', top: 'pompom' },
+  coco: { motif: 'dots', top: 'bearEars' },
+  oliver: { motif: 'scales', top: 'tufts' },
+  tiko: { motif: 'hex', top: 'pompom', stripe: true },
+  fluffy: { motif: 'zigzag', top: 'pompom', flaps: true },
+  // the golden pets
+  goldie: { motif: 'stars', top: 'bearEars' },
+  zohara: { motif: 'rainbow', top: 'horn' },
+  paz: { motif: 'stars', top: 'spikes' },
+};
+/** Half the width of the hat's crown at height y (its sides are two curves meeting at the top, x = 55). */
+const CROWN: [number, number][] = [[24, 0], [28, 18.7], [38, 31.7], [47, 36.9], [54, 39.2], [64, 40.8], [76, 41]];
+const crownHalf = (y: number) => {
+  const i = CROWN.findIndex(([cy]) => cy >= y);
+  if (i <= 0) return i === 0 ? 0 : 41;
+  const [y0, w0] = CROWN[i - 1], [y1, w1] = CROWN[i];
+  return w0 + ((y - y0) / (y1 - y0)) * (w1 - w0);
+};
+/** A knitted band round the crown between heights y0 and y1. */
+const band = (y0: number, y1: number) =>
+  `M${55 - crownHalf(y0)},${y0} Q55,${y0 - 4} ${55 + crownHalf(y0)},${y0} L${55 + crownHalf(y1)},${y1} Q55,${y1 - 4} ${55 - crownHalf(y1)},${y1} Z`;
+const inCrown = (x: number, y: number, room: number) => Math.abs(x - 55) <= crownHalf(y) - room;
+/** A part drawn on the left side and again, mirrored, on the right. */
+const pair = (part: ReactNode) => <G>{part}<G transform="translate(110 0) scale(-1 1)">{part}</G></G>;
+
+function woolHat(m: string, a: string, w: Wool): ReactNode {
+  const ink = { stroke: INK, strokeWidth: 3, strokeLinejoin: 'round' as const };
+  const pom = w.pom ?? a;
+  // knit stitches: rows of little Vs over the crown, not under the pattern or the stripe
+  const rows = w.stripe ? [33, 40, 64] : [33, 40, 58, 65];
+  const stitches = rows.flatMap((y) => [27, 41, 55, 69, 83].filter((x) => inCrown(x, y, 7)).map((x) => `M${x - 4},${y} L${x},${y + 4} L${x + 4},${y}`)).join(' ');
+  const spots: [number, number][] = [[33, 49], [55, 46], [77, 49]];
+  const motif = (() => {
+    switch (w.motif) {
+      case 'scales': return <Path d={[44, 52].flatMap((y, r) => [25, 37, 49, 61, 73, 85].map((x) => x + r * 6).filter((x) => inCrown(x, y, 8)).map((x) => `M${x - 6},${y} A6,6 0 0,0 ${x + 6},${y}`)).join(' ')} fill="none" stroke={a} strokeWidth={3} strokeLinecap="round" />;
+      case 'hearts': return spots.map(([x, y]) => <Path key={x} d={heart(x, y, 5.5)} fill={a} stroke={INK} strokeWidth={1.5} />);
+      case 'snow': return spots.map(([x, y]) => <Path key={x} d={[0, 60, 120].map((deg) => { const r = (deg * Math.PI) / 180, dx = Math.cos(r) * 7, dy = Math.sin(r) * 7; return `M${x - dx},${y - dy} L${x + dx},${y + dy}`; }).join(' ')} stroke="#FFFFFF" strokeWidth={2.6} strokeLinecap="round" />);
+      case 'leaves': return spots.map(([x, y]) => <G key={x}><Path d={`M${x - 7},${y + 2} Q${x - 1},${y - 9} ${x + 7},${y - 2} Q${x + 1},${y + 9} ${x - 7},${y + 2} Z`} fill={a} stroke={INK} strokeWidth={1.5} /><Path d={`M${x - 5},${y + 1} L${x + 5},${y - 1}`} stroke="#FFFFFF" strokeOpacity={0.6} strokeWidth={1.5} /></G>);
+      case 'rainbow': return [['#FF8A80', 43], ['#FFD54F', 48], ['#81D4FA', 53]].map(([c, y]) => <Path key={c} d={band(y as number, (y as number) + 5)} fill={c as string} />);
+      case 'waves': return <Path d="M18,50 q6,-7 12,0 t12,0 t12,0 t12,0 t12,0 t12,0" fill="none" stroke={a} strokeWidth={3.5} strokeLinecap="round" />;
+      case 'zigzag': return <Path d="M17,52 L24,44 L31,52 L38,44 L45,52 L52,44 L59,52 L66,44 L73,52 L80,44 L87,52 L93,46" fill="none" stroke={a} strokeWidth={3.5} strokeLinejoin="round" strokeLinecap="round" />;
+      case 'stars': return spots.map(([x, y]) => <Path key={x} d={star(x, y, 6.5)} fill={a} stroke={INK} strokeWidth={1.2} />);
+      case 'bubbles': return [[30, 50, 5], [44, 44, 3.5], [58, 49, 6], [74, 44, 4], [84, 52, 3.5]].map(([x, y, r]) => <G key={x}><Circle cx={x} cy={y} r={r} fill="#FFFFFF" fillOpacity={0.75} stroke={INK} strokeWidth={1.2} /><Circle cx={x - r * 0.35} cy={y - r * 0.35} r={r * 0.28} fill="#FFFFFF" /></G>);
+      case 'dots': return [44, 53].flatMap((y, r) => [26, 37, 48, 59, 70, 81].map((x) => x + r * 5.5).filter((x) => inCrown(x, y, 6)).map((x) => <Circle key={`${x},${y}`} cx={x} cy={y} r={3.2} fill={a} />));
+      case 'hex': return spots.map(([x, y]) => <Path key={x} d={Array.from({ length: 6 }, (_, i) => `${i ? 'L' : 'M'}${(x + Math.cos((i * Math.PI) / 3) * 6).toFixed(1)},${(y + Math.sin((i * Math.PI) / 3) * 6).toFixed(1)}`).join(' ') + ' Z'} fill="none" stroke={a} strokeWidth={2.6} strokeLinejoin="round" />);
+    }
+  })();
+  // what sits on the top of the hat: behind the crown (its foot hidden), or in front (a pompom, a star)
+  const ear = (d: string, inner: string) => pair(<G><Path d={d} fill={m} {...ink} /><Path d={inner} fill={a} /></G>);
+  const behind = (() => {
+    switch (w.top) {
+      case 'spikes': return [[37, 31, 15], [55, 27, 20], [73, 31, 15]].map(([x, y, h]) => <Path key={x} d={`M${x - 9},${y} Q${x - 3},${y - h * 0.6} ${x},${y - h} Q${x + 3},${y - h * 0.6} ${x + 9},${y} Z`} fill={a} {...ink} />);
+      case 'horn': return <G><Path d="M46,30 L55,1 L64,30 Z" fill={GOLD} {...ink} /><Path d="M48,23 L61,18 M50,15 L59,11" stroke={GOLD_D} strokeWidth={2.5} strokeLinecap="round" /></G>;
+      case 'spout': return <G><Path d="M55,28 C53,18 47,12 39,12 C46,9 52,12 55,17 C58,12 64,9 71,12 C63,12 57,18 55,28 Z" fill="#81D4FA" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" /><Circle cx={37} cy={5} r={3} fill="#81D4FA" stroke={INK} strokeWidth={1.5} /><Circle cx={73} cy={5} r={3} fill="#81D4FA" stroke={INK} strokeWidth={1.5} /></G>;
+      case 'flame': return <G><Path d="M55,30 C42,26 42,12 49,3 C49,11 53,13 55,8 C59,14 64,16 62,4 C71,13 70,26 55,30 Z" fill="#FF9800" {...ink} /><Path d="M55,27 C48,24 48,17 52,12 C53,17 56,18 58,15 C62,20 61,25 55,27 Z" fill="#FFE082" /></G>;
+      case 'bearEars': return ear('M18,34 A13,13 0 1,1 42,26 Z', 'M23,31 A7,7 0 1,1 36,26 Z');
+      case 'foxEars': return ear('M20,42 L19,7 Q33,13 46,28 Z', 'M25,34 L25,16 Q32,20 39,28 Z');
+      case 'tufts': return ear('M26,38 L13,5 Q29,12 43,27 Z', 'M27,30 L20,14 Q29,18 36,26 Z');
+      default: return null;
+    }
+  })();
+  const front = w.top === 'pompom'
+    ? <G><Path d={fluff(55, 17, 12)} fill={pom} {...ink} /><Path d="M49,12 Q52,9 56,10 M50,19 Q53,21 57,20" fill="none" stroke={INK} strokeOpacity={0.18} strokeWidth={2} strokeLinecap="round" /></G>
+    : w.top === 'star' ? <G><Path d={star(55, 14, 14)} fill={a} {...ink} /><Path d="M51,9 L54,6" stroke="#FFFFFF" strokeWidth={2.5} strokeLinecap="round" /></G> : null;
+  // ear flaps with a tassel on a string (the alpaca's chullo: long ones)
+  const tail = w.motif === 'zigzag' ? 116 : 112;
+  return (
+    <G>
+      {w.flaps ? pair(<G>
+        <Path d="M15,84 L15,100 Q15,108 25,108 Q35,108 35,100 L35,86 Z" fill={m} {...ink} />
+        <Path d={`M25,108 L25,${tail}`} stroke={a} strokeWidth={3} strokeLinecap="round" />
+        <Path d={fluff(25, tail + 3, 4, 7)} fill={pom} stroke={INK} strokeWidth={1.5} />
+      </G>) : null}
+      {behind}
+      <Path d="M14,76 Q12,26 55,24 Q98,26 96,76 Z" fill={m} {...ink} />
+      {w.stripe ? <Path d={band(56, 63)} fill={a} /> : null}
+      <Path d={stitches} fill="none" stroke={INK} strokeOpacity={0.16} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      {motif}
+      <Path d="M24,50 Q25,38 37,31" fill="none" stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={4} strokeLinecap="round" />
+      <Rect x={8} y={68} width={94} height={22} rx={11} fill={a === '#FFFFFF' || w.motif === 'rainbow' ? '#FFFFFF' : a} {...ink} />
+      <Path d={Array.from({ length: 15 }, (_, i) => `M${15 + i * 5.7},72 L${15 + i * 5.7},86`).join(' ')} stroke={INK} strokeOpacity={0.16} strokeWidth={2.4} strokeLinecap="round" />
+      {front}
+    </G>
+  );
+}
+
 const DRAW: Record<OutfitKind, Drawing> = {
   // ------------------------------------------------------------------ head (the anchor sits on the top of the head)
-  bonnet: { vw: 100, vh: 66, ax: 50, ay: 50, draw: ([m, a]) => (
-    <G>
-      <Path d="M6,52 Q6,8 50,6 Q94,8 94,52 Q50,40 6,52 Z" fill={m} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      <Path d="M8,50 Q50,38 92,50" fill="none" stroke="#FFFFFF" strokeWidth={9} strokeLinecap="round" strokeDasharray="1 10" />
-      <Path d="M30,13 Q50,28 70,13" fill="none" stroke={a} strokeWidth={4} strokeLinecap="round" />
-      <Path d="M10,52 Q14,60 22,64 M90,52 Q86,60 78,64" fill="none" stroke={a} strokeWidth={4} strokeLinecap="round" />
-    </G>
-  ) },
+  woolhat: { vw: 110, vh: 124, ax: 55, ay: 88, draw: ([m, a], pet) => woolHat(m, a, WOOL[pet ?? ''] ?? WOOL.mimi) },
   beanie: { vw: 100, vh: 92, ax: 50, ay: 80, draw: ([m, a]) => (
     <G>
       <Path d="M10,78 Q10,24 50,22 Q90,24 90,78 Z" fill={m} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
       <Path d="M30,30 L30,66 M50,24 L50,66 M70,30 L70,66" stroke={INK} strokeOpacity={0.18} strokeWidth={4} />
       <Rect x={6} y={62} width={88} height={20} rx={9} fill={a} stroke={INK} strokeWidth={3} />
       <Circle cx={50} cy={16} r={13} fill={a} stroke={INK} strokeWidth={3} />
-    </G>
-  ) },
-  nightcap: { vw: 110, vh: 92, ax: 46, ay: 80, draw: ([m, a]) => (
-    <G>
-      <Path d="M8,80 Q16,34 56,16 Q90,4 100,40 Q84,30 74,40 Q86,60 84,80 Z" fill={m} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      <Path d={star(40, 52, 6)} fill={a} /><Path d={star(64, 30, 5)} fill={a} /><Path d={star(70, 62, 5)} fill={a} />
-      <Rect x={4} y={70} width={84} height={16} rx={8} fill="#FFFFFF" stroke={INK} strokeWidth={3} />
-      <Circle cx={100} cy={44} r={10} fill="#FFFFFF" stroke={INK} strokeWidth={3} />
-    </G>
-  ) },
-  sailor: { vw: 100, vh: 62, ax: 50, ay: 52, draw: ([m]) => (
-    <G>
-      <Path d="M18,48 Q20,12 50,10 Q80,12 82,48 Z" fill="#FFFFFF" stroke={INK} strokeWidth={3} />
-      <Rect x={16} y={36} width={68} height={10} fill={m} stroke={INK} strokeWidth={2.5} />
-      <Ellipse cx={50} cy={50} rx={46} ry={9} fill="#FFFFFF" stroke={INK} strokeWidth={3} />
-      <Circle cx={50} cy={20} r={5} fill={m} />
     </G>
   ) },
   captain: { vw: 100, vh: 66, ax: 50, ay: 56, draw: ([m, a]) => (
@@ -144,16 +233,6 @@ const DRAW: Record<OutfitKind, Drawing> = {
       <Circle cx={50} cy={26} r={26} fill="#FFFFFF" stroke={INK} strokeWidth={3} />
       <Rect x={20} y={46} width={60} height={38} rx={4} fill="#FFFFFF" stroke={INK} strokeWidth={3} />
       <Path d="M36,56 L36,80 M50,56 L50,80 M64,56 L64,80" stroke={INK} strokeOpacity={0.2} strokeWidth={3} />
-    </G>
-  ) },
-  bow: { vw: 100, vh: 64, ax: 50, ay: 44, draw: ([m, a]) => (
-    <G>
-      <Path d="M44,38 L32,60 L42,57 L46,63 L50,40 Z M56,38 L68,60 L58,57 L54,63 L50,40 Z" fill={m} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
-      <Path d="M50,32 C38,8 8,4 6,26 C4,46 30,50 50,32 Z" fill={m} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      <Path d="M50,32 C62,8 92,4 94,26 C96,46 70,50 50,32 Z" fill={m} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      <Path d="M20,22 Q30,20 40,29 M80,22 Q70,20 60,29" fill="none" stroke={INK} strokeOpacity={0.25} strokeWidth={3} strokeLinecap="round" />
-      <Ellipse cx={50} cy={33} rx={9} ry={10} fill={a === '#FFFFFF' ? m : a} stroke={INK} strokeWidth={3} />
-      <Path d="M14,18 Q20,11 29,12" fill="none" stroke="#FFFFFF" strokeOpacity={0.7} strokeWidth={3} strokeLinecap="round" />
     </G>
   ) },
   // the visor looks the way the pets look (to the right)
@@ -748,8 +827,8 @@ const DRAW: Record<OutfitKind, Drawing> = {
 /** How big each thing is, against its place's measure: head width (head, mouth, neck and held things), eye span, body
     width or foot width. */
 const SIZE: Record<OutfitKind, number> = {
-  bonnet: 0.98, beanie: 0.95, nightcap: 1.0, sailor: 0.8, captain: 0.9, helmet: 1.04, pirate: 1.05, flowers: 0.95, beret: 0.85, tiara: 0.55,
-  tophat: 0.7, wizard: 0.8, chefhat: 0.78, bow: 0.5, cap: 1.0, crown: 0.62, strawhat: 1.25, gradcap: 0.95, headphones: 1.2,
+  woolhat: 1.08, beanie: 0.95, captain: 0.9, helmet: 1.04, pirate: 1.05, flowers: 0.95, beret: 0.85, tiara: 0.55,
+  tophat: 0.7, wizard: 0.8, chefhat: 0.78, cap: 1.0, crown: 0.62, strawhat: 1.25, gradcap: 0.95, headphones: 1.2,
   glasses: 2, sunglasses: 2, heartglasses: 2, starglasses: 2, eyepatch: 2, snowgoggles: 2, swimgoggles: 2.2,
   pacifier: 0.36,
   bib: 0.62, bowtie: 0.36, tie: 0.22, scarf: 0.85, bandana: 0.62, pearls: 0.6, lei: 0.85, medal: 0.3,
@@ -762,8 +841,8 @@ const SIZE: Record<OutfitKind, number> = {
 };
 /** How far down a hat sits: 0 = on the top of the head, 1 = down to the eyes. */
 const SINK: Partial<Record<OutfitKind, number>> = {
-  bonnet: 0.38, beanie: 0.5, nightcap: 0.45, sailor: 0.18, captain: 0.28, helmet: 0.5, pirate: 0.3, flowers: 0.15, beret: 0.22, tiara: 0.08,
-  tophat: 0.12, wizard: 0.18, chefhat: 0.22, bow: 0.02, cap: 0.38, crown: 0.1, strawhat: 0.3, gradcap: 0.25,
+  woolhat: 0.5, beanie: 0.5, captain: 0.28, helmet: 0.5, pirate: 0.3, flowers: 0.15, beret: 0.22, tiara: 0.08,
+  tophat: 0.12, wizard: 0.18, chefhat: 0.22, cap: 0.38, crown: 0.1, strawhat: 0.3, gradcap: 0.25,
 };
 /** A held thing: its turn in degrees (for the right paw; mirrored for the left one), whether the paw is drawn over it
     (not over a shield, held from behind), and how far it sways (a balloon or a kite on its string). */
@@ -846,7 +925,7 @@ export function ClothesIcon({ pet, kind, size }: { pet: string; kind: OutfitKind
   const d = DRAW[kind];
   const k = size / Math.max(d.vw, d.vh);
   const c = OUTFIT_COLORS[pet];
-  return <Svg width={d.vw * k} height={d.vh * k} viewBox={`0 0 ${d.vw} ${d.vh}`}>{d.back?.(c)}{d.draw(c)}</Svg>;
+  return <Svg width={d.vw * k} height={d.vh * k} viewBox={`0 0 ${d.vw} ${d.vh}`}>{d.back?.(c)}{d.draw(c, pet)}</Svg>;
 }
 
 /** Where a thing sits on a look, as a point in `box` pixels (for the sparkles when it is put on). */
@@ -983,7 +1062,7 @@ export function Clothes({ pet, look, items, box, size, layer }: { pet: string; l
             <Animated.View key={it.id + j} testID={j === 0 ? testID : undefined} pointerEvents="none"
               style={{ position: 'absolute', left: pl.x - ax * pl.w, top: pl.y - ay * pl.h, width: pl.w, height: pl.h, opacity,
                 transform: [{ translateY: drop }, { translateX: ox }, { translateY: oy }, { rotate: `${pl.tilt}deg` }, ...swing, { rotate: spin }, { scale }, { scaleX: pl.flip ? -1 : 1 }, { translateX: -ox }, { translateY: -oy }] }}>
-              <Svg width={pl.w} height={pl.h} viewBox={`0 0 ${d.vw} ${d.vh}`} preserveAspectRatio="none">{draw(colors)}</Svg>
+              <Svg width={pl.w} height={pl.h} viewBox={`0 0 ${d.vw} ${d.vh}`} preserveAspectRatio="none">{draw(colors, pet)}</Svg>
             </Animated.View>
           );
         });

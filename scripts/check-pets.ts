@@ -3,7 +3,7 @@
    and the laugh's sound. A missing piece would otherwise only show in the app (a blank pet screen, a silent laugh).
    Adding a pet: docs/pets/HOW-TO-MAKE-PETS.md. */
 import { existsSync, readFileSync } from 'node:fs';
-import { PETS } from '../src/engine/content/pets.ts';
+import { GOLDEN, PETS, REGULAR } from '../src/engine/content/pets.ts';
 import { EGG_POINTS } from '../src/engine/pets.ts';
 import { OUTFITS, OUTFIT_COLORS } from '../src/engine/content/outfits.ts';
 import { LAUGHS } from '../src/engine/content/laughs.ts';
@@ -24,7 +24,9 @@ const tsKey = (src: string, id: string) => new RegExp(`^  ${id}: \\{`, 'm').test
 const LANDMARKS = { PETS: pyKeys('PETS'), MOUTH: pyKeys('MOUTH'), PAW: pyKeys('PAW') };
 
 const errors: string[] = [];
-if (EGG_POINTS.length !== PETS.length) errors.push(`EGG_POINTS (src/engine/pets.ts) has ${EGG_POINTS.length} numbers for ${PETS.length} pets`);
+if (EGG_POINTS.length !== REGULAR.length) errors.push(`EGG_POINTS (src/engine/pets.ts) has ${EGG_POINTS.length} numbers for ${REGULAR.length} regular pets`);
+// golden pets are bought with gold coins, each dearer than the one before
+for (const [i, g] of GOLDEN.entries()) if (!(g.gold! > (GOLDEN[i - 1]?.gold ?? 0))) errors.push(`${g.id}: its gold price must be higher than the one before`);
 for (const { id } of PETS) {
   const miss = (what: string) => errors.push(`${id}: ${what}`);
   for (const f of ['egg', 'pet', 'food', 'toy', 'baby', 'adult', 'sil-baby', 'sil-young', 'sil-adult']) {

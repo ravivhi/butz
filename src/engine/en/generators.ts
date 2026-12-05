@@ -178,12 +178,14 @@ function traceItem(id: string, script: 'upper' | 'lower', guide: Guide, L: Level
   };
 }
 
+/** A round is one letter written as a capital and then as a small letter; like the Hebrew writing (generators.ts),
+    `n` rounds at least and each chosen letter gets one. */
 function gTrace(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
   const L = levelOf(spec, ctx);
   const [gu, gl] = byLevel(GUIDES, L);
   let letters = spec.letters?.filter((id) => EN_LETTER[id]) ?? [];
   if (!letters.length) {
-    const want = Math.max(1, Math.ceil(n / 2));
+    const want = n;
     const pool = knownLetters(ctx);
     for (const id of TRACE_START) if (pool.length < want + 2 && !pool.includes(id)) pool.push(id);
     const order = byFreshness(pool, (id) => 'tr:' + id, ctx);
@@ -192,7 +194,8 @@ function gTrace(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
     if (fi > 0) order.unshift(...order.splice(fi, 1));
     letters = order.slice(0, want);
   }
-  return letters.flatMap((id) => [traceItem(id, 'upper', gu, L), traceItem(id, 'lower', gl, L)]).filter((x): x is Item => !!x);
+  const rounds = Array.from({ length: Math.max(n, letters.length) }, (_, i) => letters[i % letters.length]);
+  return rounds.flatMap((id, round) => [traceItem(id, 'upper', gu, L), traceItem(id, 'lower', gl, L)].filter((x): x is Item => !!x).map((it) => ({ ...it, round })));
 }
 
 /* ------------------------------------------------------------------ the word bakery: a word's syllables in order */

@@ -1,22 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PETS, PET_SAY, allPetTexts } from './content/pets.ts';
+import { GOLDEN, PETS, PET_SAY, REGULAR, allPetTexts } from './content/pets.ts';
 import { newWallet } from './economy.ts';
 import { lintText, nfc } from './hebrew.ts';
-import type { Attempt } from './learner.ts';
 import {
-  EGG_POINTS, GROW, PET_PRICES, addPoint, canCare, dress, eggsOpen, feed, hatch, newPets, noMistakes, pay, petStatus,
-  play, tellEggs, untoldEggs, worn,
+  EGG_POINTS, GROW, PET_PRICES, addPoint, buyEgg, canCare, carePrice, dress, eggWaiting, eggsOpen, feed, hatch, newPets, pay, petStatus,
+  play, tellEggs, untoldEggs, upgradeOutfits, worn,
 } from './pets.ts';
 import { OUTFITS, allOutfitEmoji, allOutfitTexts } from './content/outfits.ts';
 import { LINT_OK, tooNewEmoji } from './validate.ts';
 
-const att = (o: Partial<Attempt>): Attempt => ({ t: 0, skill: 'L.alef', game: 'soundSafari', item: 'x', ok: true, help: 0, ms: 1, review: false, ...o } as Attempt);
-
-test('pets: thirteen pets, each with its own food and toy; names, foods, toys and lines are pointed and pass the nikud lint', () => {
-  assert.equal(PETS.length, 13);
-  assert.equal(EGG_POINTS.length, PETS.length);
-  assert.equal(new Set(PETS.map((p) => p.id)).size, 13);
+test('pets: thirteen pets and three golden ones, each with its own food and toy; names, foods, toys and lines are pointed and pass the nikud lint', () => {
+  assert.equal(REGULAR.length, 13);
+  assert.deepEqual(GOLDEN.map((p) => [p.id, p.gold]), [['goldie', 5], ['zohara', 15], ['paz', 30]]);
+  assert.equal(EGG_POINTS.length, REGULAR.length);
+  assert.equal(new Set(PETS.map((p) => p.id)).size, 16);
   for (const t of allPetTexts()) {
     assert.equal(t, nfc(t));
     assert.deepEqual(lintText(t, LINT_OK), [], t);
@@ -26,15 +24,6 @@ test('pets: thirteen pets, each with its own food and toy; names, foods, toys an
   for (const b of [PET_SAY.hatch, PET_SAY.feed, PET_SAY.play, PET_SAY.see, PET_SAY.yay, PET_SAY.letsGo, ...allOutfitTexts()]) assert.ok(b.split(' ').length <= 2, b);
   for (const t of allOutfitTexts()) assert.deepEqual(lintText(t, LINT_OK), [], t);
   assert.deepEqual(tooNewEmoji(allOutfitEmoji().join('')), []);
-});
-
-test('pets: a point only for a game without a mistake or a hint (memory flips are not mistakes)', () => {
-  assert.equal(noMistakes([att({}), att({})], false), true);
-  assert.equal(noMistakes([att({}), att({ ok: false, help: 1 })], false), false);
-  assert.equal(noMistakes([att({}), att({ help: 1 })], false), false, 'right on the second try is a mistake');
-  assert.equal(noMistakes([att({ help: 1, alone: true })], false), true, 'a memory card found with no real help');
-  assert.equal(noMistakes([att({})], true), false, 'the 💡 hint');
-  assert.equal(noMistakes([], false), false, 'nothing answered');
 });
 
 test('pets: the first egg is open at once; the high score opens the others at 10, 30, 60, 100, then every 50; it only grows', () => {
@@ -110,16 +99,19 @@ test('pets: every look of every pet has five things of its own, each in its own 
     for (const [look, items] of looks.entries()) {
       assert.equal(items.length, 5, `${pet.id} ${look}`);
       assert.equal(new Set(items.map((o) => o.slot)).size, 5, `${pet.id} ${look}: one thing per place`);
-      // a baby sits in its eggshell: nothing on its feet or belly
+      // a baby sits in its eggshell: nothing on its feet or belly; on its head a wool hat (owner, 5 Dec 2026)
       if (look === 0) assert.ok(items.every((o) => o.slot !== 'feet' && o.slot !== 'body'), pet.id);
+      if (look === 0) assert.equal(items.find((o) => o.slot === 'head')?.kind, 'woolhat', pet.id);
       assert.ok(items.every((o) => o.price > 0), pet.id);
     }
   }
+  // each baby's wool hat is knitted for it (Clothes.tsx WOOL), so it does not make two babies alike
+  const kinds = (id: string, look: number) => OUTFITS[id][look].map((o) => o.kind).filter((k) => k !== 'woolhat');
   for (let look = 0; look < 3; look++) {
     for (const a of PETS) for (const b of PETS) {
       if (a.id >= b.id) continue;
-      const kb = new Set(OUTFITS[b.id][look].map((o) => o.kind));
-      const same = OUTFITS[a.id][look].filter((o) => kb.has(o.kind)).length;
+      const kb = new Set(kinds(b.id, look));
+      const same = kinds(a.id, look).filter((k) => kb.has(k)).length;
       assert.ok(same <= 3, `${a.id} and ${b.id} (look ${look}) share ${same} things`);
     }
   }
@@ -128,6 +120,59 @@ test('pets: every look of every pet has five things of its own, each in its own 
     const baby = new Set(OUTFITS[pet.id][0].map((o) => o.kind));
     assert.ok(OUTFITS[pet.id][2].filter((o) => baby.has(o.kind)).length <= 1, pet.id);
   }
+});
+
+test('pets: a game\'s prize comes in points at once (a hard story: 8)', () => {
+  const s = newPets();
+  assert.equal(addPoint(s, 8), false);
+  assert.equal(addPoint(s, 2), true, '10 points open the second egg');
+  assert.equal(s.points, 10);
+});
+
+test('golden pets (owner, 5 Dec 2026): bought with gold coins in order (the next one waits behind a lock until the one before hatches), and cared for with gold coins only', () => {
+  const w = newWallet('girl');
+  const s = newPets();
+  s.points = 1000;
+  // the first golden egg is for sale from the start; the next two are locked (no price shown)
+  assert.deepEqual(GOLDEN.map((p) => petStatus(s, p.id)), ['shop', 'locked', 'locked']);
+  w.stars = 500;
+  w.gold = 4;
+  assert.equal(buyEgg(w, s, 'goldie'), 'coins', 'silver coins do not buy a golden egg');
+  assert.deepEqual([w.stars, w.gold], [500, 4]);
+  w.gold = 6;
+  assert.equal(buyEgg(w, s, 'zohara'), 'none', 'a locked golden egg cannot be bought');
+  assert.equal(buyEgg(w, s, 'goldie'), 'ok');
+  assert.equal(w.gold, 1, 'the price comes off like silver coins');
+  assert.equal(petStatus(s, 'goldie'), 'egg');
+  assert.equal(eggWaiting(s), true);
+  assert.equal(petStatus(s, 'zohara'), 'locked', 'bought is not enough: the egg before must hatch');
+  assert.equal(hatch(s, 'goldie'), true);
+  assert.equal(petStatus(s, 'zohara'), 'shop');
+  assert.equal(petStatus(s, 'paz'), 'locked');
+  // a golden pet's food, play and clothes cost 1-3 gold coins, never silver
+  assert.deepEqual([carePrice('goldie', 'food'), carePrice('goldie', 'toy')], [1, 2]);
+  assert.deepEqual([carePrice('bobo', 'food'), carePrice('bobo', 'toy')], [PET_PRICES.food, PET_PRICES.toy]);
+  for (const g of GOLDEN) for (const look of OUTFITS[g.id]) for (const o of look) assert.ok(o.gold && o.price >= 1 && o.price <= 3, `${g.id} ${o.id}`);
+  assert.equal(pay(w, s, 'goldie', 'food'), 'ok');
+  assert.deepEqual([w.stars, w.gold], [500, 0]);
+  assert.equal(pay(w, s, 'goldie', 'toy'), 'stars', 'no gold coins left: silver coins do not pay');
+  assert.equal(w.stars, 500);
+  // the regular eggs still open with points
+  assert.equal(petStatus(s, 'mimi'), 'egg');
+});
+
+test('pets: a baby hat bought before the wool hats becomes the wool hat, free, and stays on if it was on', () => {
+  const s = newPets();
+  s.pets.bobo = { stage: 2, fed: 0, played: 0, outfit: { 'baby-bonnet': true, 'baby-pacifier': false } };
+  s.pets.mimi = { stage: 2, fed: 0, played: 0, outfit: { 'baby-bow': false } };
+  s.pets.pingo = { stage: 2, fed: 0, played: 0, outfit: { 'baby-beanie': true, 'baby-woolhat': false } };
+  s.pets.oliver = { stage: 2, fed: 0, played: 0, outfit: { 'young-beanie': true } };
+  upgradeOutfits(s);
+  assert.deepEqual(s.pets.bobo.outfit, { 'baby-pacifier': false, 'baby-woolhat': true });
+  assert.deepEqual(s.pets.mimi.outfit, { 'baby-woolhat': false });
+  assert.deepEqual(s.pets.pingo.outfit, { 'baby-woolhat': false }, 'a wool hat already bought stays as it was');
+  assert.deepEqual(s.pets.oliver.outfit, { 'young-beanie': true }, 'the young owl keeps its beanie');
+  assert.deepEqual(worn('bobo', s.pets.bobo, 0), ['baby-woolhat']);
 });
 
 test('pets: once grown, each look gets clothes: the first tap buys and puts it on, later taps take it off and on for free', () => {

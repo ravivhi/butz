@@ -970,3 +970,58 @@ test('golden pets: a story with no mistake gives a gold coin; golden eggs are bo
   await expect.poll(() => page.evaluate(() => (window as any).__played.some((s: string) => s.includes('laugh-goldie')))).toBeTruthy();
   expect(errors).toEqual([]);
 });
+
+/* ------------------------------------------------------------------ story games left before their end (owner, 5 Dec 2026) */
+
+test('story games: left three times in a row (✕, the back button, the app closed), a message says the next game won gives nothing, and it gives nothing; a story won is remembered', async ({ page }) => {
+  const errors = trackErrors(page);
+  await seeded(page);
+  const prof = () => page.evaluate(() => {
+    const p = (window as any).__butz.getState().profiles[0];
+    return { silver: p.wallet.stars as number, gold: (p.wallet.gold ?? 0) as number, points: p.pets.points as number, quits: (p.wallet.quits ?? 0) as number, noPrize: !!p.wallet.noPrize, won: (p.learner.storiesWon ?? []) as string[] };
+  });
+  await page.evaluate(() => (window as any).__butz.go({ name: 'map' }));
+  // 1: ✕ on the story page
+  await freePlay(page, 'storyDetective', 1);
+  await expect(page.getByTestId('story-done')).toBeVisible();
+  await tap(page, 'close');
+  await expect(page.getByTestId('map')).toBeVisible();
+  expect((await prof()).quits).toBe(1);
+  // 2: the phone's back button
+  await freePlay(page, 'storyPuzzle', 1);
+  await expect(page.getByTestId('story-done')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('map')).toBeVisible();
+  expect((await prof()).quits).toBe(2);
+  await expect(page.getByTestId('quit-notice')).toHaveCount(0);
+  // 3: the app closed in the middle of a story: the message once it opens again
+  await freePlay(page, 'storyDetective', 1);
+  await expect(page.getByTestId('story-done')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('butz:v1')?.includes('"storyOpen":true'))).toBeTruthy();
+  await page.reload();
+  await expect(page.getByTestId('quit-notice')).toContainText(N('יָצָאת בְּאֶמְצַע סִפּוּר שָׁלֹשׁ פְּעָמִים'));
+  await expect(page.getByTestId('quit-notice')).toContainText(N('בַּמִּשְׂחָק הַבָּא'));
+  expect(await prof()).toMatchObject({ quits: 0, noPrize: true });
+  await tap(page, 'quit-ok');
+  await expect(page.getByTestId('quit-notice')).toHaveCount(0);
+  // the next game won, of any kind (here the missing letter): no silver coins, no gold coins, no points, and a word about why
+  const before = await prof();
+  await freePlay(page, 'missingLetter');
+  await playUntil(page, 'session-end');
+  await expect(page.getByTestId('prize-lost')).toBeVisible();
+  await expect(page.getByTestId('session-stars')).toHaveCount(0);
+  await expect(page.getByTestId('session-points')).toHaveCount(0);
+  expect(await prof()).toMatchObject({ silver: before.silver, gold: before.gold, points: before.points, noPrize: false });
+  // only once: the story game after it pays its prize, and the story won is remembered (not chosen again until the
+  // others of its level are won)
+  await freePlay(page, 'storyDetective', 1);
+  await expect(page.getByTestId('story-done')).toBeVisible();
+  const id = await page.evaluate(() => (window as any).__butzGame.item.story.id as string);
+  await playUntil(page, 'session-end');
+  await expect(page.getByTestId('prize-lost')).toHaveCount(0);
+  await expect(page.getByTestId('session-stars')).toBeVisible();
+  const after = await prof();
+  expect(after).toMatchObject({ silver: before.silver + 2, gold: before.gold + 1, points: before.points + 2, quits: 0 });
+  expect(after.won).toEqual(id.startsWith('g:') ? [] : [id]);
+  expect(errors).toEqual([]);
+});

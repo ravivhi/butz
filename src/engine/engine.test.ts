@@ -4,7 +4,7 @@ import { DEFAULT_SPINE, GAMES, type GameId } from './curriculum.ts';
 import { LETTER, LETTERS, clusters, letterIdOf } from './hebrew.ts';
 import { generate, levelOf, PICK_LETTERS, type ActivitySpec, type GenCtx, type Item } from './generators.ts';
 import { canRead, knownUnits, practiceable } from './gating.ts';
-import { MASTERY, adjustLevel, gameLevel, introduce, markSeen, maxLevel, newLearner, record, type Learner, type Level } from './learner.ts';
+import { MASTERY, adjustLevel, gameLevel, introduce, markSeen, maxLevel, newLearner, record, winStory, type Learner, type Level } from './learner.ts';
 import { tooNewEmoji } from './validate.ts';
 import { freePlaySpec, nextToIntroduce, openPlaySpec, planSession, practiceFocus } from './planner.ts';
 import { answerPlacement, currentItem, startPlacement } from './placement.ts';
@@ -16,6 +16,9 @@ import { STORIES, storySentences } from './content/stories.ts';
 import { FAMILY_STORIES } from './content/familystories.ts';
 import { MORE_STORIES } from './content/morestories.ts';
 import { HARD_STORIES } from './content/hardstories.ts';
+import { SHORT_STORIES } from './content/shortstories.ts';
+import { EN_STORIES } from './en/stories.ts';
+import { enGenerate } from './en/generators.ts';
 import { nfc } from './hebrew.ts';
 
 const NOW = new Date(2026, 10, 24, 17).getTime();
@@ -432,6 +435,22 @@ test('content does not repeat: the least recently seen words and stories come fi
 });
 
 type AStory = (typeof STORIES)[number];
+
+test('a story won (either story game) is not chosen again until the other stories of its level are won (Hebrew and English)', () => {
+  for (const [lang, all, gen] of [['he', STORIES, generate], ['en', EN_STORIES, (spec: ActivitySpec, ctx: GenCtx) => enGenerate(spec, ctx, 1)]] as const) {
+    for (const L of [1, 2, 3] as Level[]) {
+      const ids = all.filter((s) => s.level === L).map((s) => s.id);
+      const l = learnerWith(DEFAULT_SPINE);
+      for (const id of ids.slice(1)) winStory(l, id, ids);
+      for (const game of ['storyDetective', 'storyPuzzle'] as const) {
+        for (let seed = 1; seed <= 25; seed++) {
+          const id = gen({ game, skill: game === 'storyDetective' ? 'COMP.read' : 'COMP.seq', mode: 'independent', level: L }, ctxFor(l, 300 + seed))[0].story!.id;
+          assert.ok(id.startsWith('g:') || id === ids[0], `${lang} ${game} L${L}: ${id} was won`);
+        }
+      }
+    }
+  }
+});
 const sentenceCount = (s: AStory) => storySentences(s).length;
 const storyText = (s: AStory) => storySentences(s).join(' ');
 const FAMILY = ['\u05de\u05b4\u05d9\u05bc\u05b8\u05d4', '\u05e2\u05b4\u05d9\u05d3\u05b8\u05df', '\u05dc\u05b4\u05d9\u05e8\u05d5\u05b9\u05df', '\u05e9\u05b8\u05c2\u05d2\u05b4\u05d9\u05d0', '\u05e0\u05b9\u05d2\u05b8\u05d4', '\u05de\u05b7\u05e2\u05b0\u05d9\u05b8\u05df'].map(nfc);
@@ -482,6 +501,15 @@ test('fifty very hard stories (16-34 sentences, levels 5-8); about twenty with M
   assert.ok(HARD_STORIES.every((s) => storySentences(s).every((t) => !t.startsWith('*'))));
   const ids = new Set([...FAMILY_STORIES, ...MORE_STORIES].map((s) => s.id));
   assert.ok(HARD_STORIES.every((s) => !ids.has(s.id)), 'new ids');
+});
+
+test('thirty short stories (owner, 5 Dec 2026): 5-10 sentences, ten at each of levels 1-3', () => {
+  assert.equal(SHORT_STORIES.length, 30);
+  assert.ok(SHORT_STORIES.every((s) => sentenceCount(s) >= 5 && sentenceCount(s) <= 10), 'every short story has 5-10 sentences');
+  for (const L of [1, 2, 3]) assert.equal(SHORT_STORIES.filter((s) => s.level === L).length, 10, `ten at level ${L}`);
+  checkHandWritten(SHORT_STORIES);
+  const ids = new Set([...FAMILY_STORIES, ...MORE_STORIES, ...HARD_STORIES].map((s) => s.id));
+  assert.ok(SHORT_STORIES.every((s) => !ids.has(s.id)), 'new ids');
 });
 
 test('the story games differ: the Detective asks questions (also about details), the Puzzle orders events; both are read', () => {

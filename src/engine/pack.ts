@@ -9,6 +9,8 @@ import { canRead, type Known } from './gating.ts';
 import { LETTER, LETTERS, analyzeWord, nfc, textWords } from './hebrew.ts';
 import { APP_NAME, BUTZ, BUTZ_BABIES, BUTZ_CALLS, BUTZ_FUN, DONE, MODEL, PRAISE, SAY, TRY, type G2, type Trick } from './phrases.ts';
 import { PET, PET_SAY } from './content/pets.ts';
+import { STORIES } from './content/stories.ts';
+import { EN_STORIES } from './en/stories.ts';
 import { outfitItem, type OutfitKind } from './content/outfits.ts';
 import type { Learner } from './learner.ts';
 import type { Rng } from './rng.ts';
@@ -51,6 +53,8 @@ export interface Pack {
   BUTZ_CALLS: { text: string; rate: number }[];
   PICK_TEXT: G2;
   PET_SAY: typeof PET_SAY;
+  /** the hand-written stories of a story level (their ids), for not choosing a won story again (winStory) */
+  storyIds: (level: number) => string[];
   petName: (id: string) => string;
   outfitName: (pet: string, kind: OutfitKind, id: string) => string;
 }
@@ -64,6 +68,7 @@ const HE: Pack = {
   BUTZ, APP_NAME, SAY, PRAISE, TRY, DONE, MODEL, BUTZ_FUN, BUTZ_BABIES, BUTZ_CALLS,
   PICK_TEXT: [nfc('בְּחַר אוֹתִיּוֹת, כַּמָּה שֶׁתִּרְצֶה. לֹא בָּחַרְתָּ? בּוּץ יִבְחַר.'), nfc('בַּחֲרִי אוֹתִיּוֹת, כַּמָּה שֶׁתִּרְצִי. לֹא בָּחַרְתְּ? בּוּץ יִבְחַר.')],
   PET_SAY, petName: (id) => PET[id]?.name ?? id,
+  storyIds: (level) => STORIES.filter((s) => s.level === level).map((s) => s.id),
   outfitName: (pet, _kind, id) => outfitItem(pet, id)?.item.name ?? id,
 };
 
@@ -77,6 +82,7 @@ const EN: Pack = {
   BUTZ: EN_BUTZ, APP_NAME: EN_APP_NAME, SAY: EN_SAY, PRAISE: EN_PRAISE, TRY: EN_TRY, DONE: EN_DONE, MODEL: EN_MODEL,
   BUTZ_FUN: EN_BUTZ_FUN, BUTZ_BABIES: EN_BUTZ_BABIES, BUTZ_CALLS: EN_BUTZ_CALLS, PICK_TEXT: EN_PICK_TEXT,
   PET_SAY: EN_PET_SAY, petName: (id) => EN_PETS[id]?.name ?? id,
+  storyIds: (level) => EN_STORIES.filter((s) => s.level === level).map((s) => s.id),
   outfitName: (_pet, kind) => EN_OUTFITS[kind] ?? kind,
 };
 

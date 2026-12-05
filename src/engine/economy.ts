@@ -5,8 +5,13 @@ import type { Gender } from './phrases.ts';
 import type { Rng } from './rng.ts';
 
 /** `stars`: the silver coins (owner, 5 Dec 2026: stars were renamed); `gold`: gold coins, which buy the golden pets and pay
-    for them; `golden`: unopened golden envelopes (the old sticker notebooks). */
-export interface Wallet { stars: number; stickers: Record<string, string[]>; owned: string[]; active: string; golden?: number; gold?: number }
+    for them; `golden`: unopened golden envelopes (the old sticker notebooks). Leaving story games (see storyLeft):
+    `storyOpen` a story game is on, `quits` story games left before their end in a row, `noPrize` the next game won
+    gives nothing, `quitNotice` the message about it is still to be shown. */
+export interface Wallet {
+  stars: number; stickers: Record<string, string[]>; owned: string[]; active: string; golden?: number; gold?: number;
+  storyOpen?: boolean; quits?: number; noPrize?: boolean; quitNotice?: boolean;
+}
 
 export const PRICES = { envelopeStart: 5, envelopeEvery: 3, envelopeMax: 25, notebookStart: 5, notebookStep: 5, notebookMax: 40 };
 export const STARS = { placement: 10 };
@@ -44,7 +49,35 @@ export function gameReward(r: GameResult): Reward {
 }
 /** A gold coin on top (owner, 5 Dec 2026): a story game, the detective or the puzzle, finished with no mistake at all. */
 export const goldCoins = (game: string, mistakes: number, hinted: boolean): number =>
-  (game === 'storyDetective' || game === 'storyPuzzle') && !hinted && mistakes === 0 ? 1 : 0;
+  isStoryGame(game) && !hinted && mistakes === 0 ? 1 : 0;
+
+export const isStoryGame = (game: string): boolean => game === 'storyDetective' || game === 'storyPuzzle';
+/** Story games left before their end in a row (owner, 5 Dec 2026: children peeked at the story and left to get a short or
+    a known one): the third makes the next game won, of any kind, give nothing, and a message says so. */
+export const QUIT_LIMIT = 3;
+/** A story game has begun (its story is on the screen). */
+export function storyBegins(w: Wallet): void { w.storyOpen = true; }
+/** The child left a story game before its end (✕, the back button, or the app closed). True on the third time in a row. */
+export function storyLeft(w: Wallet): boolean {
+  w.storyOpen = false;
+  w.quits = (w.quits ?? 0) + 1;
+  if (w.quits < QUIT_LIMIT) return false;
+  w.quits = 0;
+  w.noPrize = w.quitNotice = true;
+  return true;
+}
+/** A story game played to its end: the count starts again. */
+export function storyEnds(w: Wallet): void {
+  w.storyOpen = false;
+  w.quits = 0;
+}
+/** Any game finished with a prize: true when the prize is lost (the first game won after three story quits in a row).
+    A game with no prize leaves the penalty for the next one. */
+export function prizeLost(w: Wallet, stars: number): boolean {
+  if (!stars || !w.noPrize) return false;
+  w.noPrize = false;
+  return true;
+}
 
 export const newWallet = (gender?: Gender): Wallet => {
   const owned = starterNotebooks(gender);

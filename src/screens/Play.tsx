@@ -6,13 +6,13 @@ import { GameHost, type SessionResult } from '../games/GameHost';
 import { Mechanic, type HostItem } from '../games/mechanics';
 import { GAME, type GameId } from '../engine/curriculum';
 import { answerPlacement, currentItem, startPlacement, type PlacementState } from '../engine/placement';
-import { STARS } from '../engine/economy';
+import { STARS, storyLeft } from '../engine/economy';
 import { eggWaiting as anEggWaits, untoldEggs } from '../engine/pets';
 import { EggIcon, NewEggCard } from './Pets';
 import { makeRng } from '../engine/rng';
 import { SAY, g } from '../engine/phrases';
-import { back, home, isLocked, knownFor, learnerOf, replace, updateProfile, useProfile } from '../state/store';
-import { Big, Burst, CoinAmount, Dots, ListenButton, Screen, TopBar, Txt } from '../ui/kit';
+import { back, home, isLocked, knownFor, learnerOf, replace, updateProfile, useProfile, useRoute } from '../state/store';
+import { Big, Burst, Card, CoinAmount, Dots, ListenButton, Screen, TopBar, Txt } from '../ui/kit';
 import { Butz } from '../ui/Butz';
 import { ROW, useLayout, usePalette } from '../ui/theme';
 import { P, T } from '../ui/i18n';
@@ -48,7 +48,7 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
   if (!said.current) {
     said.current = true;
     if (won) sfx('win');
-    if (p.settings.autoSpeak) say(g(!won ? P.SAY.noPrize : result.early ? P.SAY.sessionEndEarly : P.SAY.sessionEnd, p.gender), { rate: RATE.talk });
+    if (p.settings.autoSpeak) say(g(!won ? (result.lost ? P.SAY.prizeLost : P.SAY.noPrize) : result.early ? P.SAY.sessionEndEarly : P.SAY.sessionEnd, p.gender), { rate: RATE.talk });
   }
   return (
     <Screen testID="session-end">
@@ -64,7 +64,7 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
             {result.points ? <View testID="session-points"><Txt size={44} font="uiHeavy">{`+${result.points} 🏆`}</Txt></View> : null}
             {result.gold ? <CoinAmount n={result.gold} kind="gold" plus size={44} testID="session-gold" /> : null}
           </View>
-        ) : <View testID="no-prize" style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={26} font="read">{g(P.SAY.noPrize, p.gender)}</Txt></View>}
+        ) : <View testID={result.lost ? 'prize-lost' : 'no-prize'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={26} font="read">{g(result.lost ? P.SAY.prizeLost : P.SAY.noPrize, p.gender)}</Txt></View>}
         {newEgg ? <NewEggCard gender={p.gender} /> : null}
         <View style={{ flexDirection: ROW, gap: s(14), flexWrap: 'wrap', justifyContent: 'center' }}>
           <Big label={P.PET_SAY.home} icon={<EggIcon size={s(40)} wobble={eggWaiting} />} color={pal.purple} glow={eggWaiting} onPress={() => replace({ name: 'pets' })} testID="end-pets" />
@@ -74,6 +74,36 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
       </View>
       {won ? <Burst run={burst} emojis={result.gold ? ['✨', '🎉', '🌟', '🏆'] : ['✨', '🎉', '⭐', '🏆']} /> : null}
     </Screen>
+  );
+}
+
+/* ------------------------------------------------------------------ story games left before their end (owner, 5 Dec 2026) */
+
+/** Over every screen: a story game that was on when the child is no longer playing was left before its end (✕, the back
+    button, or the app closed). The third time in a row, a message says the next story won gives no points. */
+export function QuitNotice() {
+  const r = useRoute();
+  const p = useProfile();
+  const pal = usePalette();
+  const { s, short } = useLayout();
+  const left = !!p?.wallet.storyOpen && r.name !== 'play';
+  useEffect(() => { if (left) updateProfile((q) => { storyLeft(q.wallet); }); }, [left]);
+  if (!p?.wallet.quitNotice || r.name === 'play') return null;
+  const text = g(P.SAY.quitWarn, p.gender);
+  const close = () => { stopSpeech(); updateProfile((q) => { q.wallet.quitNotice = false; }); };
+  return (
+    <Pressable onPress={close} accessibilityLabel={T.close} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(36,48,74,0.55)', alignItems: 'center', justifyContent: 'center', padding: s(16) }}>
+      <View testID="quit-notice">
+        <Card style={{ alignItems: 'center', gap: s(12), maxWidth: s(540) }}>
+          <Butz size={Math.min(s(130), short * 0.26)} mood="think" />
+          <Txt size={24} font="read">{text}</Txt>
+          <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(14) }}>
+            <ListenButton onPress={() => say(text, { rate: RATE.talk })} attention={false} size={56} testID="quit-notice-listen" />
+            <Big label={T.gotIt} emoji="👍" color={pal.green} onPress={close} testID="quit-ok" />
+          </View>
+        </Card>
+      </View>
+    </Pressable>
   );
 }
 

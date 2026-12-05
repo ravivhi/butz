@@ -8,7 +8,7 @@ import { setSpeechLang } from '../services/speech';
 
 const HE = {
   explain: 'הסבר', listen: 'הקשבה', close: 'סגירה', back: 'חזרה', hint: 'רמז', card: 'קלף',
-  games: 'מִשְׂחָקִים', game: 'מִשְׂחָק', toGame: 'לַמִּשְׂחָק!', tryIt: 'נְנַסֶּה!', next: 'מַמְשִׁיכִים', more: 'עוֹד!',
+  games: 'מִשְׂחָקִים', game: 'מִשְׂחָק', toGame: 'לַמִּשְׂחָק!', tryIt: 'נְנַסֶּה!', next: 'מַמְשִׁיכִים', more: 'עוֹד!', gotIt: 'הֵבַנְתִּי',
   readIt: 'קָרָאתִי!', toStory: 'לַסִּפּוּר', backToGame: 'חֲזָרָה', jump: 'קְפֹץ!',
   script: { print: '🔤 דְּפוּס', cursive: '✍️ כְּתָב', upper: '🔠 ABC', lower: '🔡 abc' },
   parents: 'בקרת הורים',
@@ -34,7 +34,7 @@ HE.script = { print: HE.script.print.normalize('NFC'), cursive: HE.script.cursiv
 
 const EN: typeof HE = {
   explain: 'Explain', listen: 'Listen', close: 'Close', back: 'Back', hint: 'Hint', card: 'Card',
-  games: 'Games', game: 'Play', toGame: 'Let\'s play!', tryIt: 'Let\'s try!', next: 'Next', more: 'More!',
+  games: 'Games', game: 'Play', toGame: 'Let\'s play!', tryIt: 'Let\'s try!', next: 'Next', more: 'More!', gotIt: 'Got it',
   readIt: 'I read it!', toStory: 'Story', backToGame: 'Back', jump: 'Jump!',
   script: HE.script,
   parents: 'Parent control',

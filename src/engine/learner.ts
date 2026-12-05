@@ -40,6 +40,8 @@ export interface Learner {
   levels?: Record<string, number>;
   /** Letters the child last chose in a game's letter picker (letter ids). */
   picks?: Record<string, string[]>;
+  /** Hand-written stories won (a story game finished with a prize), in this round of their level (see winStory). */
+  storiesWon?: string[];
 }
 
 export const DAY = 24 * 3600 * 1000;
@@ -101,6 +103,22 @@ export function markSeen(l: Learner, keys: string[], now: number): void {
   for (const k of keys) l.seen[k] = now;
   const all = Object.keys(l.seen);
   if (all.length > 3000) for (const k of all.sort((a, b) => l.seen[a] - l.seen[b]).slice(0, all.length - 2500)) delete l.seen[k];
+}
+
+/** A hand-written story won, in either story game (owner, 5 Dec 2026): it does not come again until every other story of
+    its level (`sameLevel`, their ids) has been won too; then a new round of that level starts, and this one waits again. */
+export function winStory(l: Learner, id: string, sameLevel: string[]): void {
+  if (!sameLevel.includes(id)) return;
+  const won = new Set(l.storiesWon ?? []);
+  won.add(id);
+  if (sameLevel.every((x) => won.has(x))) for (const x of sameLevel) if (x !== id) won.delete(x);
+  l.storiesWon = [...won];
+}
+/** The stories not won in this round (all of them when none is left). */
+export function notWon<T extends { id: string }>(l: Learner, stories: T[]): T[] {
+  const won = new Set(l.storiesWon ?? []);
+  const left = stories.filter((s) => !won.has(s.id));
+  return left.length ? left : stories;
 }
 
 export const dayKey = (t: number): string => {

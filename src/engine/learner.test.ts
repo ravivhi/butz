@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, LEVELS, adjustLevel, closeReview, confusions, gameLevel, introduce, isMasteredNow, markSeen, newLearner, record, reviewDue, type Attempt } from './learner.ts';
-import { buyNotebook, envelopePrice, gameReward, goldCoins, itemCredit, newWallet, notebookPrice, openEnvelope, PRICES } from './economy.ts';
+import { DAY, LEVELS, adjustLevel, closeReview, confusions, gameLevel, introduce, isMasteredNow, markSeen, newLearner, notWon, record, reviewDue, winStory, type Attempt } from './learner.ts';
+import { buyNotebook, envelopePrice, gameReward, goldCoins, itemCredit, newWallet, notebookPrice, openEnvelope, PRICES, prizeLost, storyBegins, storyEnds, storyLeft } from './economy.ts';
 import { NOTEBOOK, isShiny, notebooksFor } from './content/stickers.ts';
 import { makeRng } from './rng.ts';
 
@@ -166,6 +166,42 @@ test('gold coins (owner, 5 Dec 2026): one for the story detective or the story p
     assert.deepEqual(reward(g, 1, 0, 0, 1, 8), sp(8, 8), 'the silver coins and points stay as they are');
   }
   for (const g of ['balloonPop', 'letterTrace', 'memoryMatch', 'missingLetter', 'wordBakery', 'syllableHop']) assert.equal(goldCoins(g, 0, false), 0, g);
+});
+
+test('story games left before their end (owner, 5 Dec 2026): the third time in a row, the next game won gives nothing, once', () => {
+  const w = newWallet('boy');
+  const leave = () => { storyBegins(w); return storyLeft(w); };
+  assert.equal(leave(), false);
+  assert.equal(leave(), false);
+  storyEnds(w);
+  assert.equal(prizeLost(w, 2), false, 'a story played to its end keeps its prize');
+  assert.equal(leave(), false, 'played to the end: the count started again');
+  assert.equal(leave(), false);
+  assert.equal(leave(), true, 'three in a row');
+  assert.ok(w.noPrize && w.quitNotice && !w.storyOpen);
+  assert.equal(prizeLost(w, 0), false, 'a game with no prize does not use the penalty up');
+  assert.equal(w.noPrize, true);
+  assert.equal(prizeLost(w, 1), true, 'the next game won, of any kind, gives nothing');
+  assert.equal(prizeLost(w, 8), false, 'only once');
+  assert.equal(w.quits, 0);
+});
+
+test('stories won (owner, 5 Dec 2026): not chosen again until every other story of the level is won; then a new round', () => {
+  const l = newLearner();
+  const level = ['a', 'b', 'c'].map((id) => ({ id }));
+  const ids = level.map((s) => s.id);
+  const left = () => notWon(l, level).map((s) => s.id);
+  assert.deepEqual(left(), ['a', 'b', 'c']);
+  winStory(l, 'b', ids);
+  assert.deepEqual(left(), ['a', 'c']);
+  winStory(l, 'g:plan:1', ids);
+  assert.deepEqual(left(), ['a', 'c'], 'a made-up story is not remembered');
+  winStory(l, 'a', ids);
+  assert.deepEqual(left(), ['c']);
+  winStory(l, 'c', ids);
+  assert.deepEqual(left(), ['a', 'b'], 'a new round: the last one won waits again');
+  winStory(l, 'z', ['z']);
+  assert.deepEqual(notWon(l, [{ id: 'z' }]).map((s) => s.id), ['z'], 'a level with one story still has it');
 });
 
 test('a task counts as done without guessing when a single choice was right at once, or a task of steps had one slip at most', () => {

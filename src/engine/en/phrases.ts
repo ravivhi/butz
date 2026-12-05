@@ -55,6 +55,8 @@ export const EN_SAY: typeof SAY = {
   newSticker: 'Wow! A new sticker!',
   shinySticker: 'Wow! A shiny sticker!',
   noPrize: 'No prize this time. Try again, slowly and carefully!',
+  quitWarn: 'You left a story in the middle three times in a row. So the next game you win gives you nothing: no coins and no points.',
+  prizeLost: 'No coins and no points this time, because you left a story in the middle three times.',
   hintNoStars: 'You used a hint 💡, so there are no coins this time. Next time, try by yourself!',
   notebookDone: 'You finished the whole notebook! Here is a gold cup!',
   allFull: 'All the notebooks are full! You can buy a new notebook.',

@@ -3,7 +3,7 @@
    (byFreshness); a missing-letter box never offers two letters that can make its sound. Pure TypeScript. */
 import { byFreshness, levelOf, mixTargets, puzzleItem, type ActivitySpec, type Gap, type GenCtx, type Guide, type Item, type Option } from '../generators.ts';
 import type { GameId } from '../curriculum.ts';
-import type { Level } from '../learner.ts';
+import { notWon, type Level } from '../learner.ts';
 import type { Rng } from '../rng.ts';
 import type { Story, StoryQuestion } from '../content/stories.ts';
 import { canRead } from '../gating.ts';
@@ -247,9 +247,9 @@ export const enStoryCoverage = (s: Story, known: Set<string>): number => {
 
 function chooseStory(spec: ActivitySpec, ctx: GenCtx, game: 'storyDetective' | 'storyPuzzle', L: Level): Story | undefined {
   if (spec.target && EN_STORY[spec.target]) return EN_STORY[spec.target];
-  // the child's level, or the nearest level that has stories; the easiest level prefers stories the child can read
+  // the child's level, or the nearest level that has stories (not won yet); the easiest level prefers stories the child can read
   const levels = [...new Set(EN_STORIES.map((s) => s.level))].sort((a, b) => Math.abs(a - L) - Math.abs(b - L) || a - b);
-  const atLevel = EN_STORIES.filter((s) => s.level === levels[0]);
+  const atLevel = notWon(ctx.learner, EN_STORIES.filter((s) => s.level === levels[0]));
   const readable = game === 'storyDetective' && L === 1 ? atLevel.filter((s) => enStoryCoverage(s, ctx.known) >= 0.9) : [];
   return byFreshness(readable.length ? readable : atLevel, (x) => 'st:' + x.id, ctx)[0];
 }

@@ -9,8 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import type { GameId } from '../engine/curriculum';
 import type { ActivitySpec, Item } from '../engine/generators';
-import { adjustLevel, closeReview, gameLevel, introduce, markSeen, record, dayKey, type Attempt, type Level } from '../engine/learner';
-import { gameReward, goldCoins, itemCredit } from '../engine/economy';
+import { adjustLevel, closeReview, gameLevel, introduce, markSeen, record, dayKey, winStory, type Attempt, type Level } from '../engine/learner';
+import { gameReward, goldCoins, isStoryGame, itemCredit, prizeLost, storyBegins, storyEnds } from '../engine/economy';
 import { addPoint } from '../engine/pets';
 import { makeRng } from '../engine/rng';
 import { g } from '../engine/phrases';
@@ -75,8 +75,8 @@ function LetterPicker({ picks, onToggle, girl }: { picks: string[]; onToggle: (i
 
 /** `points`: points won in games without a mistake (for the pets' eggs). */
 /** `stars`: silver coins won; `points`: points won in games without a mistake (for the pets' eggs); `gold`: gold coins won
-    (a story game with no mistake). */
-export interface SessionResult { stars: number; acts: number; early: boolean; points: number; gold: number }
+    (a story game with no mistake); `lost`: a game won gave nothing (three story games left in a row before). */
+export interface SessionResult { stars: number; acts: number; early: boolean; points: number; gold: number; lost?: boolean }
 
 export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onFinish: (r: SessionResult) => void; onExit: () => void }) {
   const profile = useProfile()!;
@@ -96,9 +96,10 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
   const [point, setPoint] = useState(0);
   const [goldWon, setGoldWon] = useState(0);
   const [usedHint, setUsedHint] = useState(false);
+  const [lostPrize, setLostPrize] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
   // `mistakes`: wrong answers in this game (pairs: cards that did not match), `missed`: the rounds that had one
-  const st = useRef({ hinted: false, itemHint: false, wrongs: 0, first: undefined as string | undefined, t0: 0, log: [] as Attempt[], credit: [] as number[], mistakes: 0, missed: new Set<number>(), struggle: 0, total: 0, gold: 0, points: 0, recentMiss: [] as boolean[], early: false, locked: false, token: 0 });
+  const st = useRef({ hinted: false, itemHint: false, wrongs: 0, first: undefined as string | undefined, t0: 0, log: [] as Attempt[], credit: [] as number[], mistakes: 0, missed: new Set<number>(), struggle: 0, total: 0, gold: 0, points: 0, lost: false, recentMiss: [] as boolean[], early: false, locked: false, token: 0 });
   const rng = useMemo(() => makeRng(), []);
   const spec = plan[ai];
   const item = items[ii];
@@ -112,7 +113,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     stopSpeech();
     const total = st.current.total;
     updateProfile((p) => { p.sessions.push({ day: dayKey(Date.now()), acts: ai + 1, stars: total }); if (p.sessions.length > 120) p.sessions.splice(0, p.sessions.length - 120); });
-    onFinish({ stars: total, acts: plan.length, early, points: st.current.points, gold: st.current.gold });
+    onFinish({ stars: total, acts: plan.length, early, points: st.current.points, gold: st.current.gold, lost: st.current.lost });
   }, [ai, onFinish, plan.length]);
 
   /* ---------- activity start */
@@ -126,6 +127,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     Object.assign(st.current, { log: [], credit: [], mistakes: 0, missed: new Set<number>(), struggle: 0, hinted: false });
     setEasy(false);
     if (!its.length) { advanceActivity(); return; }
+    if (isStoryGame(spec.game)) updateProfile((p) => storyBegins(p.wallet));
     setItems(its);
     setIi(0);
     // no instructions card (owner, 28 Nov 2026): the game starts at once; only games with a letter picker open on it
@@ -261,33 +263,42 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     // the rounds played and the story read
     const played = items.slice(0, ii + 1);
     const hinted = st.current.hinted;
-    const { stars, points } = hinted ? { stars: 0, points: 0 } : gameReward({
+    const won = hinted ? { stars: 0, points: 0 } : gameReward({
       game: spec.game, rounds: roundsOf(played), missedRounds: st.current.missed.size, mistakes: st.current.mistakes,
       success: credit.length ? credit.reduce((x, c) => x + c, 0) / credit.length : 0, storyLevel: played.find((it) => it.story)?.story?.level,
     });
     // a gold coin on top: a story game with no mistake at all (owner, 5 Dec 2026)
-    const gold = goldCoins(spec.game, st.current.mistakes, hinted);
+    const pay = { ...won, gold: goldCoins(spec.game, st.current.mistakes, hinted), lost: false };
+    const story = played.find((it) => it.story)?.story;
     updateProfile((p) => {
       if (spec.mode === 'review') closeReview(learnerOf(p), spec.skill, scored, Date.now());
-      p.wallet.stars += stars;
-      if (gold) p.wallet.gold = (p.wallet.gold ?? 0) + gold;
-      if (points) addPoint(p.pets, points);
+      if (isStoryGame(spec.game)) {
+        storyEnds(p.wallet);
+        if (won.stars && story) winStory(learnerOf(p), story.id, P.storyIds(story.level));
+      }
+      if (prizeLost(p.wallet, won.stars)) Object.assign(pay, { stars: 0, points: 0, gold: 0, lost: true });
+      p.wallet.stars += pay.stars;
+      if (pay.gold) p.wallet.gold = (p.wallet.gold ?? 0) + pay.gold;
+      if (pay.points) addPoint(p.pets, pay.points);
     });
+    const { stars, points, gold, lost } = pay;
     st.current.total += stars;
     st.current.points += points;
     st.current.gold += gold;
+    if (lost) st.current.lost = true;
     const fatigue = st.current.recentMiss.length >= 6 && st.current.recentMiss.filter(Boolean).length > 3;
     st.current.early = fatigue;
     setEarned(stars);
     setPoint(points);
     setGoldWon(gold);
     setUsedHint(hinted);
+    setLostPrize(lost);
     setPhase('done');
     setMood(stars ? 'cheer' : 'happy');
     if (stars) { setBurst((b) => b + 1); sfx(gold ? 'gold' : 'star'); }
     const my = ++st.current.token;
     const after = () => { if (my === st.current.token) setTimeout(() => my === st.current.token && advanceActivity(), auto ? 900 : 1800); };
-    if (auto) say([stars ? say1(P.DONE) : g(hinted ? P.SAY.hintNoStars : P.SAY.noPrize, gender)], { rate: RATE.talk }).then(after);
+    if (auto) say([stars ? say1(P.DONE) : g(lost ? P.SAY.prizeLost : hinted ? P.SAY.hintNoStars : P.SAY.noPrize, gender)], { rate: RATE.talk }).then(after);
     else after();
   };
 
@@ -385,7 +396,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
                 {point ? <View testID="point"><Txt size={46} font="uiHeavy">{`+${point} 🏆`}</Txt></View> : null}
                 {goldWon ? <CoinAmount n={goldWon} kind="gold" plus size={46} testID="gold-earned" /> : null}
               </View>
-            ) : <View testID={usedHint ? 'hint-no-stars' : 'no-prize'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={24} font="read">{g(usedHint ? P.SAY.hintNoStars : P.SAY.noPrize, gender)}</Txt></View>}
+            ) : <View testID={lostPrize ? 'prize-lost' : usedHint ? 'hint-no-stars' : 'no-prize'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={24} font="read">{g(lostPrize ? P.SAY.prizeLost : usedHint ? P.SAY.hintNoStars : P.SAY.noPrize, gender)}</Txt></View>}
             <Big label={T.next} emoji="➡️" color={pal.green} onPress={() => { st.current.token++; stopSpeech(); advanceActivity(); }} testID="next-activity" />
           </View>
         ) : null}

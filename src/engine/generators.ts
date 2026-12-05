@@ -10,7 +10,7 @@ import { STORIES, STORY, type Story, type StoryQuestion } from './content/texts.
 import { playable, storySentences } from './content/stories.ts';
 import { SCHEMAS, makeStory } from './content/storygen.ts';
 import { knownLetters, readStoriesFor, decodableWords, type Known } from './gating.ts';
-import { accuracy, gameLevel, type Learner, type Level } from './learner.ts';
+import { accuracy, gameLevel, notWon, type Learner, type Level } from './learner.ts';
 import type { Rng } from './rng.ts';
 import { pathLength, samplePath, strokesOf, type Pt } from './strokes.ts';
 import { CURSIVE } from './strokes_cursive.ts';
@@ -493,10 +493,10 @@ function handWritten(s: Story, nQ: number, rng: Rng): Story {
 function chooseStory(spec: ActivitySpec, ctx: GenCtx, game: 'storyDetective' | 'storyPuzzle', L: Level): Story | undefined {
   const nQ = byLevel(STORY_Q[game], L);
   if (spec.target && STORY[spec.target]) return handWritten(STORY[spec.target], nQ || 0, ctx.rng);
-  // a hand-written story of this level (least recently read first): a third of the stories at level 1, half above
-  const atLevel = STORIES.filter((s) => s.level === L);
+  // a hand-written story of this level not won yet (least recently read first): a third of the stories at level 1, half above
+  const atLevel = notWon(ctx.learner, STORIES.filter((s) => s.level === L));
   if (atLevel.length && ctx.rng.chance(L === 1 ? 0.35 : 0.5)) {
-    const readable = game === 'storyDetective' && L === 1 ? readStoriesFor(ctx.known).filter((s) => s.level === 1) : atLevel;
+    const readable = game === 'storyDetective' && L === 1 ? readStoriesFor(ctx.known).filter((s) => atLevel.includes(s)) : atLevel;
     return handWritten(byFreshness(readable.length ? readable : atLevel, (x) => 'st:' + x.id, ctx)[0], nQ, ctx.rng);
   }
   // a different story plan every time (least recently used first), a new random story of that plan

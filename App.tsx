@@ -19,7 +19,7 @@ import { initSpeech, stopSpeech } from './src/services/speech';
 import { initAudio } from './src/services/sfx';
 import { initBackButton } from './src/services/backButton';
 import { Home, Setup } from './src/screens/Home';
-import { Placement, Play } from './src/screens/Play';
+import { Placement, Play, QuitNotice } from './src/screens/Play';
 import { MapScreen } from './src/screens/Map';
 import { NotebookView, Notebooks } from './src/screens/Stickers';
 import { Gate, ParentArea, Preview } from './src/screens/Parent';
@@ -71,6 +71,7 @@ export default function App() {
       <View key={lang} style={{ flex: 1, direction: 'ltr' }}>
         <StatusBar style="dark" />
         <Router />
+        <QuitNotice />
       </View>
     </SafeAreaProvider>
   );

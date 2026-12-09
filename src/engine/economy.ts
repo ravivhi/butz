@@ -1,6 +1,7 @@
 /* Stars, envelopes and notebooks (SPEC §10). No duplicates, never negative, nothing is ever taken away.
    v1.1: everything in the shop starts at 5 stars (about two activities), and prices grow slowly with the collection. */
 import { NOTEBOOK, isShiny, starterNotebooks, stickerId } from './content/stickers.ts';
+import { HARD_STORY } from './content/storygen.ts';
 import type { Gender } from './phrases.ts';
 import type { Rng } from './rng.ts';
 
@@ -39,15 +40,16 @@ export function gameReward(r: GameResult): Reward {
     case 'memoryMatch': return both(r.mistakes > 7 ? 0 : PRIZE.game);
     case 'storyDetective': case 'storyPuzzle': {
       const L = r.storyLevel ?? 1;
-      return both(r.mistakes <= 1 ? PRIZE.story[L <= 3 ? 0 : L <= 6 ? 1 : 2] : 0);
+      return both(r.mistakes <= 1 ? PRIZE.story[L <= 3 ? 0 : L < HARD_STORY ? 1 : 2] : 0);
     }
     case 'letterTrace': return r.success < PARTIAL ? both(0) : { stars: prize, points: r.mistakes ? 0 : prize };
     default: return both(r.mistakes <= 1 ? PRIZE.game : 0);
   }
 }
-/** A gold coin on top (owner, 5 Dec 2026): a story game, the detective or the puzzle, finished with no mistake at all. */
-export const goldCoins = (game: string, mistakes: number, hinted: boolean): number =>
-  isStoryGame(game) && !hinted && mistakes === 0 ? 1 : 0;
+/** A gold coin on top (owner, 5 Dec 2026): a story game, the detective or the puzzle, finished with no mistake at all;
+    two for a hard story (owner, 9 Dec 2026). */
+export const goldCoins = (game: string, mistakes: number, hinted: boolean, storyLevel = 1): number =>
+  isStoryGame(game) && !hinted && mistakes === 0 ? (storyLevel >= HARD_STORY ? 2 : 1) : 0;
 
 export const isStoryGame = (game: string): boolean => game === 'storyDetective' || game === 'storyPuzzle';
 /** Story games left before their end in a row (owner, 5 Dec 2026: children peeked at the story and left to get a short or

@@ -8,7 +8,7 @@ import { GAME, type GameId } from './curriculum.ts';
 import { LONG_WORDS, WORDS, type Word } from './content/words.ts';
 import { STORIES, STORY, type Story, type StoryQuestion } from './content/texts.ts';
 import { playable, storySentences } from './content/stories.ts';
-import { SCHEMAS, makeStory } from './content/storygen.ts';
+import { HARD_STORY, SCHEMAS, makeStory, storyPool } from './content/storygen.ts';
 import { knownLetters, readStoriesFor, decodableWords, type Known } from './gating.ts';
 import { accuracy, gameLevel, notWon, type Learner, type Level } from './learner.ts';
 import type { Rng } from './rng.ts';
@@ -464,9 +464,11 @@ function gHop(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
 /* ------------------------------------------------------------------ stories */
 
 function questionItem(story: Story, q: StoryQuestion, qi: number, skill: string, game: GameId): Item {
+  // a hard story's answers are only written (owner, 9 Dec 2026): no picture to remember them by
+  const pic = story.level < HARD_STORY;
   return {
     id: `q:${story.id}:${qi}`, skill, game, story, say: [q.q],
-    options: q.options.map((o, j) => ({ id: String(j), emoji: o.emoji, say: o.label, label: o.label })), answer: String(q.answer),
+    options: q.options.map((o, j) => ({ id: String(j), emoji: pic ? o.emoji : undefined, say: o.label, label: o.label })), answer: String(q.answer),
     reveal: [q.options[q.answer].label],
   };
 }
@@ -494,7 +496,12 @@ function chooseStory(spec: ActivitySpec, ctx: GenCtx, game: 'storyDetective' | '
   const nQ = byLevel(STORY_Q[game], L);
   if (spec.target && STORY[spec.target]) return handWritten(STORY[spec.target], nQ || 0, ctx.rng);
   // a hand-written story of this level not won yet (least recently read first): a third of the stories at level 1, half above
-  const atLevel = notWon(ctx.learner, STORIES.filter((s) => s.level === L));
+  const atLevel = notWon(ctx.learner, storyPool(STORIES, L));
+  // the hard levels (owner, 9 Dec 2026): hand-written stories only, of levels 7-8 together, the child's own level first
+  if (L >= HARD_STORY && atLevel.length) {
+    const mine = atLevel.filter((s) => s.level === L);
+    return handWritten(byFreshness(mine.length ? mine : atLevel, (x) => 'st:' + x.id, ctx)[0], nQ, ctx.rng);
+  }
   if (atLevel.length && ctx.rng.chance(L === 1 ? 0.35 : 0.5)) {
     const readable = game === 'storyDetective' && L === 1 ? readStoriesFor(ctx.known).filter((s) => atLevel.includes(s)) : atLevel;
     return handWritten(byFreshness(readable.length ? readable : atLevel, (x) => 'st:' + x.id, ctx)[0], nQ, ctx.rng);

@@ -387,7 +387,7 @@ test('balloons: the letter is shown in print, the balloons are in cursive, and t
   expect(errors).toEqual([]);
 });
 
-test('stories: the whole story is one page of text, every question can go back to it, hard stories are long', async ({ page }) => {
+test('stories: the whole story is one page of text, every question can go back to it, hard stories are long, with written answers and two gold coins', async ({ page }) => {
   const errors = trackErrors(page);
   await firstRun(page, 'שירה');
   await freePlay(page, 'storyDetective', 8);
@@ -396,6 +396,8 @@ test('stories: the whole story is one page of text, every question can go back t
   await tap(page, 'story-done');
   const q = await snap(page);
   expect(q.item!.story).toBeTruthy();
+  // a hard story's answers are only written, no picture to remember them by (owner, 9 Dec 2026)
+  expect(await page.evaluate(() => (window as any).__butzGame.item.options.every((o: any) => !o.emoji && o.label))).toBe(true);
   if (await visible(page, 'story-open')) {
     // phone: the story is one tap away, and the question waits
     await tap(page, 'story-open');
@@ -413,6 +415,9 @@ test('stories: the whole story is one page of text, every question can go back t
   await expect(page.getByTestId('session-points')).toContainText('+8');
   const points = (await state(page)).profiles[0].pets.points;
   expect(points).toBe(8);
+  // and two gold coins, not one, for a hard story with no mistake (owner, 9 Dec 2026)
+  await expect(page.getByTestId('session-gold')).toContainText('+2');
+  expect((await state(page)).profiles[0].wallet.gold).toBe(2);
   // every question answered wrong first (owner, 7 Dec 2026): two mistakes or more give nothing, and the end only says
   // "nice try" (no reason)
   const before = await stars(page);

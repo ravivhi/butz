@@ -6,6 +6,7 @@ import type { GameId } from '../curriculum.ts';
 import { notWon, type Level } from '../learner.ts';
 import type { Rng } from '../rng.ts';
 import type { Story, StoryQuestion } from '../content/stories.ts';
+import { HARD_STORY, storyPool } from '../content/storygen.ts';
 import { canRead } from '../gating.ts';
 import { pathLength, samplePath } from '../strokes.ts';
 import { EN_LETTER, EN_LETTERS, EN_LOOKALIKE, EN_SAME_SOUND, EN_SPINE, enUnits, type EnLetter } from './letters.ts';
@@ -247,11 +248,13 @@ export const enStoryCoverage = (s: Story, known: Set<string>): number => {
 
 function chooseStory(spec: ActivitySpec, ctx: GenCtx, game: 'storyDetective' | 'storyPuzzle', L: Level): Story | undefined {
   if (spec.target && EN_STORY[spec.target]) return EN_STORY[spec.target];
-  // the child's level, or the nearest level that has stories (not won yet); the easiest level prefers stories the child can read
+  // the child's level, or the nearest level that has stories (not won yet); the easiest level prefers stories the child can read;
+  // the hard levels (7-8) choose from both together, the child's own level first (owner, 9 Dec 2026)
   const levels = [...new Set(EN_STORIES.map((s) => s.level))].sort((a, b) => Math.abs(a - L) - Math.abs(b - L) || a - b);
-  const atLevel = notWon(ctx.learner, EN_STORIES.filter((s) => s.level === levels[0]));
+  const atLevel = notWon(ctx.learner, storyPool(EN_STORIES, levels[0]));
+  const mine = atLevel.filter((s) => s.level === levels[0]);
   const readable = game === 'storyDetective' && L === 1 ? atLevel.filter((s) => enStoryCoverage(s, ctx.known) >= 0.9) : [];
-  return byFreshness(readable.length ? readable : atLevel, (x) => 'st:' + x.id, ctx)[0];
+  return byFreshness(readable.length ? readable : mine.length ? mine : atLevel, (x) => 'st:' + x.id, ctx)[0];
 }
 
 /** Some of the story's questions (in story order), each with its answers shuffled. */
@@ -270,9 +273,11 @@ function gStory(spec: ActivitySpec, ctx: GenCtx, game: 'storyDetective' | 'story
   if (!chosen) return [];
   const story = withQuestions(chosen, byLevel(STORY_Q[game], L), ctx.rng);
   const skill = game === 'storyDetective' ? 'COMP.read' : 'COMP.seq';
+  // a hard story's answers are only written (owner, 9 Dec 2026): no picture to remember them by
+  const pic = story.level < HARD_STORY;
   const questions: Item[] = story.questions.map((q, qi) => ({
     id: `q:${story.id}:${qi}`, skill, game, story, say: [q.q],
-    options: q.options.map((o, j) => ({ id: String(j), emoji: o.emoji, say: o.label, label: o.label })), answer: String(q.answer),
+    options: q.options.map((o, j) => ({ id: String(j), emoji: pic ? o.emoji : undefined, say: o.label, label: o.label })), answer: String(q.answer),
     reveal: [q.options[q.answer].label],
   }));
   const puzzle = game === 'storyPuzzle' && story.order.length >= 2 ? puzzleItem(story, game) : undefined;

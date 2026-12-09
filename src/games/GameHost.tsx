@@ -262,13 +262,13 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     // the rounds played and the story read
     const played = items.slice(0, ii + 1);
     const hinted = st.current.hinted;
+    const story = played.find((it) => it.story)?.story;
     const won = hinted ? { stars: 0, points: 0 } : gameReward({
       game: spec.game, rounds: roundsOf(played), missedRounds: st.current.missed.size, mistakes: st.current.mistakes,
-      success: credit.length ? credit.reduce((x, c) => x + c, 0) / credit.length : 0, storyLevel: played.find((it) => it.story)?.story?.level,
+      success: credit.length ? credit.reduce((x, c) => x + c, 0) / credit.length : 0, storyLevel: story?.level,
     });
-    // a gold coin on top: a story game with no mistake at all (owner, 5 Dec 2026)
-    const pay = { ...won, gold: goldCoins(spec.game, st.current.mistakes, hinted), lost: false };
-    const story = played.find((it) => it.story)?.story;
+    // gold coins on top: a story game with no mistake at all (owner, 5 Dec 2026), two for a hard story (9 Dec 2026)
+    const pay = { ...won, gold: goldCoins(spec.game, st.current.mistakes, hinted, story?.level), lost: false };
     updateProfile((p) => {
       if (spec.mode === 'review') closeReview(learnerOf(p), spec.skill, scored, Date.now());
       if (isStoryGame(spec.game)) {

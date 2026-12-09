@@ -158,14 +158,20 @@ test('writing: 1 (2 from 10 rounds) when at least half was done without guessing
   assert.deepEqual(reward('letterTrace', 3, 3, 6, 0.3), sp(0, 0));
 });
 
-test('gold coins (owner, 5 Dec 2026): one for the story detective or the story puzzle with no mistake, on top of its prize', () => {
+test('gold coins (owner, 5 Dec 2026): one for the story detective or the story puzzle with no mistake, on top of its prize; two for a hard story (9 Dec 2026)', () => {
   for (const g of ['storyDetective', 'storyPuzzle']) {
     assert.equal(goldCoins(g, 0, false), 1, g);
     assert.equal(goldCoins(g, 1, false), 0, `${g}: one mistake, no gold coin`);
     assert.equal(goldCoins(g, 0, true), 0, `${g}: the 💡 hint`);
+    for (const L of [1, 3, 6]) assert.equal(goldCoins(g, 0, false, L), 1, `${g}: level ${L}`);
+    for (const L of [7, 8]) {
+      assert.equal(goldCoins(g, 0, false, L), 2, `${g}: a hard story (level ${L})`);
+      assert.equal(goldCoins(g, 1, false, L), 0, `${g}: a hard story with one mistake`);
+      assert.equal(goldCoins(g, 0, true, L), 0, `${g}: a hard story with the 💡 hint`);
+    }
     assert.deepEqual(reward(g, 1, 0, 0, 1, 8), sp(8, 8), 'the silver coins and points stay as they are');
   }
-  for (const g of ['balloonPop', 'letterTrace', 'memoryMatch', 'missingLetter', 'wordBakery', 'syllableHop']) assert.equal(goldCoins(g, 0, false), 0, g);
+  for (const g of ['balloonPop', 'letterTrace', 'memoryMatch', 'missingLetter', 'wordBakery', 'syllableHop']) assert.equal(goldCoins(g, 0, false, 8), 0, g);
 });
 
 test('story games left before their end (owner, 5 Dec 2026): the third time in a row, the next game won gives nothing, once', () => {

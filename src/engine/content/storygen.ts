@@ -11,6 +11,12 @@ export const STORY_LENGTH: Record<StoryLevel, number> = { 1: 5, 2: 7, 3: 10, 4: 
 /** The level of a hand-written story: the highest level whose length it reaches. */
 export const levelForLength = (n: number): StoryLevel =>
   (Object.keys(STORY_LENGTH).map(Number) as StoryLevel[]).filter((l) => STORY_LENGTH[l] <= n).pop() ?? 1;
+/** The hard stories, levels 7-8 (owner, 9 Dec 2026): hand-written only, chosen from both levels together, their answers
+    without pictures, and two gold coins with no mistake. */
+export const HARD_STORY = 7;
+/** The hand-written stories a story level chooses from (and wins in rounds, see winStory): its own, or every hard level. */
+export const storyPool = <T extends { level: number }>(stories: T[], level: number): T[] =>
+  stories.filter((s) => (level >= HARD_STORY ? s.level >= HARD_STORY : s.level === level));
 
 export type QType = 'who' | 'what' | 'where' | 'why' | 'how' | 'when' | 'count' | 'color' | 'order' | 'feel';
 export interface Opt { label: string; emoji?: string }

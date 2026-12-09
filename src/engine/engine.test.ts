@@ -15,10 +15,11 @@ import { STORY_LENGTH } from './content/storygen.ts';
 import { STORIES, storySentences } from './content/stories.ts';
 import { FAMILY_STORIES } from './content/familystories.ts';
 import { MORE_STORIES } from './content/morestories.ts';
-import { HARD_STORIES } from './content/hardstories.ts';
+import { HARD_STORIES, MORE_HARD_STORIES } from './content/hardstories.ts';
 import { SHORT_STORIES } from './content/shortstories.ts';
 import { EN_STORIES } from './en/stories.ts';
 import { enGenerate } from './en/generators.ts';
+import { PACKS } from './pack.ts';
 import { nfc } from './hebrew.ts';
 
 const NOW = new Date(2026, 10, 24, 17).getTime();
@@ -510,6 +511,41 @@ test('thirty short stories (owner, 5 Dec 2026): 5-10 sentences, ten at each of l
   checkHandWritten(SHORT_STORIES);
   const ids = new Set([...FAMILY_STORIES, ...MORE_STORIES, ...HARD_STORIES].map((s) => s.id));
   assert.ok(SHORT_STORIES.every((s) => !ids.has(s.id)), 'new ids');
+});
+
+test('four more hard stories (owner, 9 Dec 2026): level 7, so that each hard level has twenty', () => {
+  assert.equal(MORE_HARD_STORIES.length, 4);
+  assert.ok(MORE_HARD_STORIES.every((s) => s.level === 7), 'level 7');
+  checkHandWritten(MORE_HARD_STORIES);
+  assert.ok(MORE_HARD_STORIES.every((s) => storySentences(s).every((t) => !t.startsWith('*'))));
+  const ids = new Set([...FAMILY_STORIES, ...MORE_STORIES, ...HARD_STORIES, ...SHORT_STORIES].map((s) => s.id));
+  assert.ok(MORE_HARD_STORIES.every((s) => !ids.has(s.id)), 'new ids');
+  for (const L of [7, 8]) assert.equal(STORIES.filter((s) => s.level === L).length, 20, `twenty at level ${L}`);
+});
+
+test('hard stories (owner, 9 Dec 2026): at levels 7-8 both story games, in both languages, choose from twenty hand-written stories at each level, none again until all are won, and their answers have no pictures', () => {
+  for (const [lang, all, gen] of [['he', STORIES, generate], ['en', EN_STORIES, (spec: ActivitySpec, ctx: GenCtx) => enGenerate(spec, ctx, 1)]] as const) {
+    const hard = all.filter((s) => s.level >= 7);
+    for (const L of [7, 8]) assert.equal(all.filter((s) => s.level === L).length, 20, `${lang}: twenty at level ${L}`);
+    assert.deepEqual([...PACKS[lang].storyIds(7)].sort(), hard.map((s) => s.id).sort(), `${lang}: one round for levels 7-8`);
+    assert.deepEqual(PACKS[lang].storyIds(8), PACKS[lang].storyIds(7));
+    const l = learnerWith(DEFAULT_SPINE);
+    const met = new Set<string>();
+    for (let i = 0; i < hard.length; i++) {
+      const game = i % 2 ? 'storyPuzzle' : 'storyDetective';
+      const L = (i % 3 ? 7 : 8) as Level;
+      const [it] = gen({ game, skill: game === 'storyDetective' ? 'COMP.read' : 'COMP.seq', mode: 'independent', level: L }, ctxFor(l, 500 + i));
+      const s = it.story!;
+      assert.ok(!s.id.startsWith('g:') && s.level >= 7, `${lang} L${L}: ${s.id} is not a hand-written hard story`);
+      assert.ok(!met.has(s.id), `${lang}: ${s.id} came again before the others were won`);
+      met.add(s.id);
+      for (const q of it.questions ?? []) assert.ok(q.options.every((o) => !o.emoji && o.label), `${lang} ${s.id}: an answer with a picture`);
+      winStory(l, s.id, PACKS[lang].storyIds(s.level));
+    }
+    // below the hard level the answers keep their pictures
+    const [easier] = gen({ game: 'storyDetective', skill: 'COMP.read', mode: 'independent', level: 6 }, ctxFor(l, 1));
+    assert.ok(easier.questions!.some((q) => q.options.some((o) => o.emoji)), `${lang}: level 6 answers have pictures`);
+  }
 });
 
 test('the story games differ: the Detective asks questions (also about details), the Puzzle orders events; both are read', () => {

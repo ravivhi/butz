@@ -6,6 +6,7 @@ import { LONG_WORDS, WORDS } from './content/words.ts';
 import { STORIES } from './content/texts.ts';
 import { NOTEBOOKS } from './content/stickers.ts';
 import { storySentences } from './content/stories.ts';
+import { SCHEMAS, makeStory } from './content/storygen.ts';
 import { DEMO_FEATURE, letterDemo, speakSyllable, vowelDemo } from './generators.ts';
 import { BUTZ, SAY, allPhrases, g, needMore } from './phrases.ts';
 
@@ -48,11 +49,18 @@ export function allSpokenTexts(): Spoken[] {
     add('word', w.say ?? w.text);
     add('sound', ...w.syl.map(speakSyllable));
   }
-  // hand-written stories (generated stories, v1.3, are endless: they are spoken by the device voice)
+  // stories: the child reads them (their sentences, titles and answers are never spoken); a tapped word and the question
+  // (🔊) are
   for (const st of STORIES) {
-    add('talk', st.title, ...storySentences(st));
-    for (const q of st.questions) add('talk', q.q, ...q.options.map((o) => o.label));
+    for (const q of st.questions) add('talk', q.q);
     for (const t of storySentences(st)) add('word', ...textWords(t));
+  }
+  // made-up stories (storygen.ts) are endless, but their words and questions come from lists: 100 of each plan and level
+  // cover nearly all of them (the rest fall back to the device voice)
+  for (const sc of SCHEMAS) for (const level of [1, 2, 3, 4, 5, 6, 7, 8] as const) for (let seed = 1; seed <= 100; seed++) {
+    const gs = makeStory(sc, level, seed);
+    for (const t of gs.paragraphs.flat()) add('word', ...textWords(t));
+    for (const f of gs.facts) add('talk', f.q);
   }
   // game names and Butz's lines, both genders (v1.3: instructions are written, not spoken)
   for (const gm of GAMES) add('talk', gm.name);

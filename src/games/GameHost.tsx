@@ -95,7 +95,6 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
   const [earned, setEarned] = useState(0);
   const [point, setPoint] = useState(0);
   const [goldWon, setGoldWon] = useState(0);
-  const [usedHint, setUsedHint] = useState(false);
   const [lostPrize, setLostPrize] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
   // `mistakes`: wrong answers in this game (pairs: cards that did not match), `missed`: the rounds that had one
@@ -291,14 +290,14 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     setEarned(stars);
     setPoint(points);
     setGoldWon(gold);
-    setUsedHint(hinted);
     setLostPrize(lost);
     setPhase('done');
     setMood(stars ? 'cheer' : 'happy');
     if (stars) { setBurst((b) => b + 1); sfx(gold ? 'gold' : 'star'); }
     const my = ++st.current.token;
     const after = () => { if (my === st.current.token) setTimeout(() => my === st.current.token && advanceActivity(), auto ? 900 : 1800); };
-    if (auto) say([stars ? say1(P.DONE) : g(lost ? P.SAY.prizeLost : hinted ? P.SAY.hintNoStars : P.SAY.noPrize, gender)], { rate: RATE.talk }).then(after);
+    // nothing won (mistakes or the 💡 hint, owner 7 Dec 2026): only "nice try", never why; the penalty after three story quits says why
+    if (auto) say([stars ? say1(P.DONE) : g(lost ? P.SAY.prizeLost : P.SAY.niceTry, gender)], { rate: RATE.talk }).then(after);
     else after();
   };
 
@@ -396,7 +395,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
                 {point ? <View testID="point"><Txt size={46} font="uiHeavy">{`+${point} 🏆`}</Txt></View> : null}
                 {goldWon ? <CoinAmount n={goldWon} kind="gold" plus size={46} testID="gold-earned" /> : null}
               </View>
-            ) : <View testID={lostPrize ? 'prize-lost' : usedHint ? 'hint-no-stars' : 'no-prize'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={24} font="read">{g(lostPrize ? P.SAY.prizeLost : usedHint ? P.SAY.hintNoStars : P.SAY.noPrize, gender)}</Txt></View>}
+            ) : <View testID={lostPrize ? 'prize-lost' : 'nice-try'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={24} font="read">{g(lostPrize ? P.SAY.prizeLost : P.SAY.niceTry, gender)}</Txt></View>}
             <Big label={T.next} emoji="➡️" color={pal.green} onPress={() => { st.current.token++; stopSpeech(); advanceActivity(); }} testID="next-activity" />
           </View>
         ) : null}

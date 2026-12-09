@@ -7,6 +7,9 @@ import { WORDS, WORD } from './content/words.ts';
 import { speakSyllable } from './generators.ts';
 import { allSpokenTexts } from './spoken.ts';
 import { GAMES } from './curriculum.ts';
+import { STORIES, storySentences } from './content/stories.ts';
+import { SCHEMAS, makeStory } from './content/storygen.ts';
+import { textWords } from './hebrew.ts';
 
 const units = (w: string) => analyzeWord(w).units;
 
@@ -86,6 +89,14 @@ test('the audio inventory lists every spoken line once, NFC, without placeholder
   for (const g of GAMES) assert.ok(texts.has(g.name) && !g.mission.some((m) => texts.has(m)), g.id);
   assert.ok(texts.has(BUTZ));
   assert.ok(all.every((s) => s.text === s.text.normalize('NFC') && !s.text.includes('#')));
+  // what the child hears (recorded once, docs/AUDIO.md): every picture word, every word of a story (tapped), its question
+  // (🔊), also in made-up stories; never a story sentence (the child reads those)
+  for (const w of WORDS) assert.ok(texts.has(w.say ?? w.text), w.id);
+  const st = STORIES.find((s) => s.kind === 'read' && s.questions.length)!;
+  assert.ok(texts.has(st.questions[0].q) && !storySentences(st).some((t) => texts.has(t)), st.id);
+  const made = makeStory(SCHEMAS[0], 3, 12345);
+  const words = made.paragraphs.flat().flatMap((t) => textWords(t));
+  assert.ok(words.filter((w) => texts.has(w)).length / words.length > 0.97, 'the words of a made-up story');
 });
 
 test('sound classes (R-H2)', () => {

@@ -137,17 +137,17 @@ test('pairs: 1 star and 1 point unless more than 7 cards were turned over that d
   assert.deepEqual(reward('memoryMatch', 2, 0, 8), sp(0, 0));
 });
 
-test('missing letter, word bakery, syllable hop: 1 and 1 up to one mistake, the star alone with 2-3, nothing from 4', () => {
+test('missing letter, word bakery, syllable hop (owner, 7 Dec 2026): 1 and 1 up to one mistake, nothing from two', () => {
   for (const g of ['missingLetter', 'wordBakery', 'syllableHop']) {
-    assert.deepEqual([0, 1, 2, 3, 4, 6].map((m) => reward(g, 4, Math.min(4, m), m)), [sp(1, 1), sp(1, 1), sp(1, 0), sp(1, 0), sp(0, 0), sp(0, 0)], g);
+    assert.deepEqual([0, 1, 2, 3, 4, 6].map((m) => reward(g, 4, Math.min(4, m), m)), [sp(1, 1), sp(1, 1), sp(0, 0), sp(0, 0), sp(0, 0), sp(0, 0)], g);
   }
 });
 
-test('stories: 2, 4 or 8 by level, all of it up to one mistake, half with 2-3, nothing from 4', () => {
+test('stories: 2, 4 or 8 by level, all of it up to one mistake, nothing from two (owner, 7 Dec 2026)', () => {
   for (const g of ['storyDetective', 'storyPuzzle']) {
     assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map((L) => reward(g, 1, 0, 0, 1, L).stars), [2, 2, 2, 4, 4, 4, 8, 8], g);
-    assert.deepEqual([0, 1, 2, 3, 4, 5].map((m) => reward(g, 1, 1, m, 1, 8)), [sp(8, 8), sp(8, 8), sp(4, 4), sp(4, 4), sp(0, 0), sp(0, 0)], g);
-    assert.deepEqual(reward(g, 1, 1, 2, 1, 2), sp(1, 1), 'half of an easy story');
+    assert.deepEqual([0, 1, 2, 3, 4, 5].map((m) => reward(g, 1, 1, m, 1, 8)), [sp(8, 8), sp(8, 8), sp(0, 0), sp(0, 0), sp(0, 0), sp(0, 0)], g);
+    assert.deepEqual(reward(g, 1, 1, 2, 1, 2), sp(0, 0), 'an easy story with two mistakes');
   }
 });
 

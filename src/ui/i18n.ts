@@ -13,9 +13,15 @@ const HE = {
   script: { print: '🔤 דְּפוּס', cursive: '✍️ כְּתָב', upper: '🔠 ABC', lower: '🔡 abc' },
   parents: 'בקרת הורים',
   silverCoins: 'מטבעות כסף', goldCoins: 'מטבעות זהב',
-  noVoice: (butz: string) => `🔈 להורים: לא נמצא במכשיר קול עברי, ולכן ${butz} לא יכול לדבר. ` +
-    'iPhone/iPad: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← עברית. ' +
-    'Android (גם Xiaomi): הגדרות ← חיפוש "טקסט לדיבור" ← מנוע מועדף: Google ← התקנת קול עברית. במחשב: פתחו ב-Edge.',
+  noVoice: (butz: string) => `🔈 להורים: לא נמצא במכשיר קול עברי שעובד, ולכן ${butz} לא יכול לדבר. ` +
+    'Android (גם Xiaomi): הגדרות ← חיפוש "טקסט לדיבור" ← מנוע מועדף: Google ← שפה: עברית (אם צריך, התקינו את הקול העברי). ' +
+    'אחר כך סגרו את Chrome לגמרי (או הפעילו מחדש את הטלפון) ופתחו שוב את האפליקציה. ' +
+    'אם האפליקציה נפתחת בדפדפן אחר (למשל Mi Browser), הגדירו את Chrome כדפדפן ברירת המחדל. ' +
+    'iPhone/iPad: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← עברית. במחשב: פתחו ב-Edge. בדיקת קול: בבקרת הורים.',
+  noEngine: (butz: string) => `🔈 להורים: הדפדפן שבו האפליקציה נפתחת לא יודע לדבר, ולכן ${butz} לא יכול לדבר. ` +
+    'בטלפון: הגדרות ← אפליקציות ← אפליקציות ברירת מחדל ← דפדפן ← Chrome, ואז פתחו שוב את האפליקציה.',
+  voiceCheck: 'בדיקת קול', voiceTest: 'בדיקה', voiceHeard: '✅ המכשיר התחיל לדבר. לא שמעתם? הגבירו את עוצמת הקול.', voiceSilent: '❌ המכשיר לא דיבר.',
+  voiceLabels: { browser: 'דפדפן', voices: 'קולות', chosen: 'קול נבחר', log: 'מה קרה' },
   gateTitle: '🔒 בקרת הורים', gateSub: 'כדי להיכנס, פתרו את התרגיל',
   today: 'היום', min: 'דק׳', week: 'השבוע', hints: (n: number) => `💡 ${n} רמזים`, example: 'צפה בדוגמה',
   status: {
@@ -39,9 +45,15 @@ const EN: typeof HE = {
   script: HE.script,
   parents: 'Parent control',
   silverCoins: 'silver coins', goldCoins: 'gold coins',
-  noVoice: (butz: string) => `🔈 For parents: there is no English voice on this device, so ${butz} cannot talk. ` +
-    'iPhone/iPad: Settings → Accessibility → Spoken Content → Voices → English. ' +
-    'Android (Xiaomi too): Settings → search "Text-to-speech" → preferred engine: Google → install an English voice. On a computer: open the app in Edge.',
+  noVoice: (butz: string) => `🔈 For parents: there is no working English voice on this device, so ${butz} cannot talk. ` +
+    'Android (Xiaomi too): Settings → search "Text-to-speech" → preferred engine: Google → language: English (install the voice if needed). ' +
+    'Then close Chrome completely (or restart the phone) and open the app again. ' +
+    'If the app opens in another browser (for example Mi Browser), make Chrome the default browser. ' +
+    'iPhone/iPad: Settings → Accessibility → Spoken Content → Voices → English. On a computer: open the app in Edge. Voice check: in Parent control.',
+  noEngine: (butz: string) => `🔈 For parents: the browser this app opens in cannot speak, so ${butz} cannot talk. ` +
+    'On the phone: Settings → Apps → Default apps → Browser → Chrome, then open the app again.',
+  voiceCheck: 'Voice check', voiceTest: 'Test', voiceHeard: '✅ The device started speaking. Heard nothing? Turn the volume up.', voiceSilent: '❌ The device did not speak.',
+  voiceLabels: { browser: 'Browser', voices: 'Voices', chosen: 'Chosen voice', log: 'What happened' },
   gateTitle: '🔒 Parent control', gateSub: 'To come in, solve this',
   today: 'Today', min: 'min', week: 'This week', hints: (n: number) => `💡 ${n} hints`, example: 'See an example',
   status: { good: ['doing well', 'doing well'], ok: ['practising', 'practising'], hard: ['finding it hard', 'finding it hard'], new: ['just started', 'just started'], none: ['not played yet', 'not played yet'] },

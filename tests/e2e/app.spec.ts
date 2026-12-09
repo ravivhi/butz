@@ -130,7 +130,7 @@ async function playUntil(page: Page, until: string, opts: { wrong?: boolean; max
       const safe = (p: Promise<unknown>) => p.catch(() => { last = ''; });
       if (s.phase === 'mission' && await visible(page, 'go')) await safe(tap(page, 'go'));
       else if (s.phase === 'demo' && await visible(page, 'try')) await safe(tap(page, 'try'));
-      else if (s.phase === 'done' && until !== 'activity-done' && await visible(page, 'next-activity')) await safe(tap(page, 'next-activity'));
+      else if (s.phase === 'done' && await visible(page, 'next-activity')) await safe(tap(page, 'next-activity'));
       else if (s.phase === 'play' && s.item) { missed.add(s.key); await safe(answer(page, s, miss)); }
     }
     await page.waitForTimeout(120);
@@ -181,7 +181,7 @@ test('first run: gender first, starting check, a game from the map, a point, hat
   // tapping Butz explains the stars and the points (no 👂 button on this screen)
   await expect(page.getByTestId('session-end').getByText('👂')).toHaveCount(0);
   await tap(page, 'help');
-  await expect.poll(async () => (await spoken(page)).join(' ')).toContain(N('כָּל מִשְׂחָק נוֹתֵן מַטְבְּעוֹת כֶּסֶף'));
+  await expect.poll(async () => (await spoken(page)).join(' ')).toContain(N('כָּל מִשְׂחָק נוֹתֵן מַטְבְּעוֹת כֶּסֶף'));
   said = await spoken(page);
   // a game won without a mistake: stars and a point (the high score); the first egg waits on Home
   expect(await stars(page)).toBe(10 + 1);
@@ -413,18 +413,14 @@ test('stories: the whole story is one page of text, every question can go back t
   await expect(page.getByTestId('session-points')).toContainText('+8');
   const points = (await state(page)).profiles[0].pets.points;
   expect(points).toBe(8);
-  // every question answered wrong first (owner, 5 Dec 2026): an easy story (2-3 questions) pays half, 1 and 1; a hard one
-  // (6 questions) nothing
+  // every question answered wrong first (owner, 7 Dec 2026): two mistakes or more give nothing, and the end only says
+  // "nice try" (no reason)
   const before = await stars(page);
   await freePlay(page, 'storyDetective', 3);
   await playUntil(page, 'session-end', { wrong: true });
-  expect(await stars(page)).toBe(before + 1);
-  expect((await state(page)).profiles[0].pets.points).toBe(points + 1);
-  await freePlay(page, 'storyDetective', 8);
-  await playUntil(page, 'session-end', { wrong: true });
-  await expect(page.getByTestId('no-prize')).toBeVisible();
-  expect(await stars(page)).toBe(before + 1);
-  expect((await state(page)).profiles[0].pets.points, 'no points for guessing').toBe(points + 1);
+  await expect(page.getByTestId('nice-try')).toContainText(N('נִסָּיוֹן יָפֶה'));
+  expect(await stars(page)).toBe(before);
+  expect((await state(page)).profiles[0].pets.points, 'no points for guessing').toBe(points);
   // the child reads the story alone: nothing reads it aloud; level 3 stories have 10-12 sentences
   await freePlay(page, 'storyPuzzle', 3);
   await expect(page.getByTestId('sent-9')).toBeAttached();
@@ -619,7 +615,7 @@ test('memory: a letter in print pairs with the same letter in cursive; nothing t
   expect(errors).toEqual([]);
 });
 
-test('the 💡 hint: no stars for that game, and the parents area counts it as not right', async ({ page }) => {
+test('the 💡 hint: nothing for that game, only "nice try" (owner, 7 Dec 2026), and the parents area counts it as not right', async ({ page }) => {
   const errors = trackErrors(page);
   await firstRun(page, 'טל');
   const before = await stars(page);
@@ -627,8 +623,8 @@ test('the 💡 hint: no stars for that game, and the parents area counts it as n
   await expect(page.getByTestId('hint')).toBeVisible();
   await tap(page, 'hint');
   await playUntil(page, 'activity-done');
-  await expect(page.getByTestId('hint-no-stars')).toBeVisible();
-  await expect(page.getByTestId('hint-no-stars')).toContainText(N('רֶמֶז'));
+  await expect(page.getByTestId('nice-try')).toContainText(N('נִסָּיוֹן יָפֶה'));
+  await expect(page.getByTestId('activity-done')).not.toContainText(N('רֶמֶז'));
   expect(await stars(page)).toBe(before);
   const hinted = (await state(page)).profiles[0].learner.recent.filter((a: any) => a.game === 'missingLetter' && a.hint);
   expect(hinted.length, 'one answer with the hint').toBe(1);
@@ -637,7 +633,7 @@ test('the 💡 hint: no stars for that game, and the parents area counts it as n
   // the same game without the hint pays as usual
   await freePlay(page, 'missingLetter', 1);
   await playUntil(page, 'activity-done');
-  await expect(page.getByTestId('hint-no-stars')).toHaveCount(0);
+  await expect(page.getByTestId('nice-try')).toHaveCount(0);
   expect(await stars(page)).toBeGreaterThan(before);
   // the parents area shows the hints
   await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
@@ -884,6 +880,96 @@ test('speech: on a device with no voices at all (some Xiaomi phones) the parents
   await expect(page.getByText('Xiaomi', { exact: false })).toBeVisible({ timeout: 6000 });
 });
 
+/** A speech engine with two Hebrew voices (an online one, which Edge offers, and a local one); `failing` voices report an
+    error (an online voice offline, a voice listed but not downloaded) instead of speaking; `stuck` ones take the line and
+    never start it (Android Chrome after the phone's engine was changed). '' = no voice given, the language only. */
+const TWO_VOICES = (failing: string[], stuck: string[] = []) => `(() => {
+  const spoken = []; window.__spoken = spoken; window.__tries = [];
+  const voices = [
+    { name: 'Microsoft Hila Online (Natural) - Hebrew (Israel)', lang: 'he-IL', voiceURI: 'he-online', localService: false, default: false },
+    { name: 'Microsoft Asaf - Hebrew (Israel)', lang: 'he-IL', voiceURI: 'he-local', localService: true, default: false },
+    { name: 'Fake English', lang: 'en-US', voiceURI: 'fake-en', localService: true, default: false }];
+  const failing = ${JSON.stringify(failing)}, stuck = ${JSON.stringify(stuck)};
+  const fake = { speaking: false, pending: false, paused: false, getVoices: () => voices,
+    addEventListener() {}, removeEventListener() {}, cancel() {}, pause() {}, resume() {},
+    speak(u) {
+      const id = u.voice ? u.voice.voiceURI : ''; window.__tries.push(id);
+      if (stuck.includes(id)) return;
+      setTimeout(() => {
+        if (failing.includes(id)) { u.onerror && u.onerror({ error: 'network' }); return; }
+        spoken.push(u.text); u.onstart && u.onstart({}); setTimeout(() => u.onend && u.onend({}), 4);
+      }, 4);
+    } };
+  Object.defineProperty(window, 'speechSynthesis', { value: fake, configurable: true });
+  window.SpeechSynthesisUtterance = function (t) { this.text = t || ''; };
+})();`;
+const tapButzHead = async (page: Page) => {
+  const head = (await page.getByTestId('help').first().boundingBox())!;
+  await page.mouse.click(head.x + head.width / 2, head.y + head.height * 0.12);
+};
+
+test('speech: a Hebrew voice that cannot speak here (an online voice offline) is replaced by the next one at once', async ({ page }) => {
+  await seeded(page, {}, TWO_VOICES(['he-online']));
+  await tapButzHead(page);
+  await expect.poll(async () => (await spoken(page)).length).toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as any).__tries.slice(0, 2)), 'the best voice first, then the next one').toEqual(['he-online', 'he-local']);
+  await tapButzHead(page);
+  await expect.poll(async () => (await spoken(page)).length).toBeGreaterThan(1);
+  expect(await page.evaluate(() => (window as any).__tries.slice(2)), 'the broken voice is not tried again').not.toContain('he-online');
+  await expect(page.getByText('Xiaomi', { exact: false })).toHaveCount(0);
+});
+
+test('speech: when no Hebrew voice can speak, the parents\' note shows', async ({ page }) => {
+  await seeded(page, {}, TWO_VOICES(['he-online', 'he-local', '']));
+  await expect(page.getByText('Xiaomi', { exact: false })).toHaveCount(0);
+  await tapButzHead(page);
+  await expect(page.getByText('Xiaomi', { exact: false })).toBeVisible({ timeout: 6000 });
+  // both voices were tried once; after that only the language is given (some phones list no voices yet speak Hebrew)
+  const tries: string[] = await page.evaluate(() => (window as any).__tries);
+  expect(tries.slice(0, 2)).toEqual(['he-online', 'he-local']);
+  expect(tries.slice(2).every((t) => t === '')).toBeTruthy();
+});
+
+test('speech: a line the engine takes but never starts (Android Chrome after the speech engine was changed) is said again with the language only (owner, 7 Dec 2026)', async ({ page }) => {
+  await seeded(page, {}, TWO_VOICES([], ['he-online', 'he-local']));
+  await tapButzHead(page);
+  await expect.poll(async () => (await spoken(page)).length, { timeout: 9000 }).toBeGreaterThan(0);
+  const tries: string[] = await page.evaluate(() => (window as any).__tries);
+  expect(tries.slice(0, 2)).toEqual(['he-online', '']);
+  await expect(page.getByText('Xiaomi', { exact: false })).toHaveCount(0);
+});
+
+test('speech: an engine that never speaks shows the parents\' note (with the step to close Chrome after changing the engine)', async ({ page }) => {
+  await seeded(page, {}, TWO_VOICES([], ['he-online', 'he-local', '']));
+  await tapButzHead(page);
+  await expect(page.getByText('Xiaomi', { exact: false })).toBeVisible({ timeout: 12000 });
+  await expect(page.getByText(N('סגרו את Chrome'), { exact: false })).toBeVisible();
+  expect(await spoken(page)).toEqual([]);
+});
+
+test('speech: in a browser that cannot speak at all, the parents\' note says to open the app in Chrome', async ({ page }) => {
+  await seeded(page, {}, `(() => { window.__spoken = []; Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }); })();`);
+  await expect(page.getByText(N('הדפדפן שבו האפליקציה נפתחת לא יודע לדבר'), { exact: false })).toBeVisible({ timeout: 6000 });
+});
+
+test('speech: the parents\' voice check, at the bottom and closed until opened, shows the browser, its voices, and whether a test line started', async ({ page }) => {
+  await seeded(page);
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  await expect(page.getByTestId('voice-check-open')).toBeVisible();
+  await expect(page.getByTestId('voice-check')).toHaveCount(0);
+  await expect(page.getByText('Fake Hebrew', { exact: false })).toHaveCount(0);
+  // below everything else on the page
+  const lock = (await page.locator('[data-testid^="lock-"]').last().boundingBox())!;
+  expect((await page.getByTestId('voice-check-open').boundingBox())!.y).toBeGreaterThan(lock.y);
+  await tap(page, 'voice-check-open');
+  await expect(page.getByTestId('voice-check')).toBeVisible();
+  await expect(page.getByText('Fake Hebrew', { exact: false }).first()).toBeVisible();
+  await tap(page, 'voice-test');
+  await expect(page.getByTestId('voice-result')).toContainText('✅');
+  await expect(page.getByText('say: Fake Hebrew', { exact: false })).toBeVisible();
+  expect((await spoken(page)).length).toBeGreaterThan(0);
+});
+
 test('pairs: more than 7 cards turned over that do not match give no prize (owner, 5 Dec 2026)', async ({ page }) => {
   const errors = trackErrors(page);
   await seeded(page);
@@ -899,7 +985,7 @@ test('pairs: more than 7 cards turned over that do not match give no prize (owne
     await page.waitForTimeout(1300);
   }
   await playUntil(page, 'session-end');
-  await expect(page.getByTestId('no-prize')).toBeVisible();
+  await expect(page.getByTestId('nice-try')).toBeVisible();
   expect(await stars(page)).toBe(before);
   expect((await state(page)).profiles[0].pets.points).toBe(points);
   expect(errors).toEqual([]);
@@ -938,7 +1024,6 @@ test('golden pets: a story with no mistake gives a gold coin; golden eggs are bo
   await expect(page.getByTestId('gold-lock-zohara')).toBeVisible();
   await tap(page, 'gold-lock-paz');
   await expect(page.getByTestId('gold-info')).toContainText(N('בְּלִי אַף טָעוּת'));
-
   await page.mouse.click(5, 5);
   await expect(page.getByTestId('gold-info')).toHaveCount(0);
   // too few gold coins: nothing is bought, and how to earn them shows

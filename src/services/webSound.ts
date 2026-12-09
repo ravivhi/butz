@@ -27,13 +27,21 @@ function wake(): void {
   }
 }
 
-async function decode(src: unknown): Promise<void> {
+async function load(src: unknown): Promise<AudioBuffer | undefined> {
   try {
     const data = await (await fetch(Asset.fromModule(src as number).uri)).arrayBuffer();
     // an offline context decodes before any tap, without asking to play
     const dec = W.OfflineAudioContext ? new W.OfflineAudioContext(1, 1, 22050) : ctx;
-    if (dec) buffers.set(src, await dec.decodeAudioData(data));
-  } catch { /* this sound stays on the <audio> fallback */ }
+    return dec ? await dec.decodeAudioData(data) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function decode(src: unknown): Promise<void> {
+  const b = await load(src);
+  // without it, this sound stays on the <audio> fallback
+  if (b) buffers.set(src, b);
 }
 
 export function initWebSound(sources: unknown[]): void {
@@ -60,4 +68,42 @@ export function playWebSound(src: unknown, volume: number): boolean {
   s.connect(g).connect(ctx.destination);
   s.start(0);
   return true;
+}
+
+// recorded speech (thousands of clips): decoded when first needed, the last few kept
+const clips = new Map<unknown, AudioBuffer>();
+let clip: AudioBufferSourceNode | null = null;
+
+/** Plays a recorded line and resolves true when it ends (or is stopped); false when Web Audio cannot play it (before the
+    first tap, or it does not decode), so the caller uses an <audio> element. `still`: false once the line is no longer
+    wanted (another one started while this one loaded). */
+export async function playWebClip(src: unknown, still: () => boolean): Promise<boolean> {
+  if (!ctx) return false;
+  let b = clips.get(src);
+  if (!b) {
+    b = await load(src);
+    if (!b) return false;
+    clips.set(src, b);
+    if (clips.size > 40) clips.delete(clips.keys().next().value);
+  }
+  if (!still()) return true;
+  const c = ctx;
+  if (c.state !== 'running') c.resume().catch(() => undefined);
+  stopWebClip();
+  const s = c.createBufferSource();
+  s.buffer = b;
+  s.connect(c.destination);
+  clip = s;
+  return new Promise((resolve) => {
+    const done = () => { if (clip === s) clip = null; resolve(true); };
+    s.onended = done;
+    // a context that never starts never ends the clip either
+    setTimeout(done, b.duration * 1000 + 1500);
+    s.start(0);
+  });
+}
+
+export function stopWebClip(): void {
+  try { clip?.stop(); } catch { /* not started */ }
+  clip = null;
 }

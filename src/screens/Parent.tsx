@@ -3,7 +3,7 @@
    the hidden level, and "צפה בדוגמה" (an example at the child's current level, nothing is recorded).
    Owner, 3 Dec 2026: the language the child plays in (Hebrew or English) at the top, and a lock on every game (a locked
    game is not in the games list; one stays open). Grown-up text is plain (no nikud), in the child's language. */
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import type { GameId } from '../engine/curriculum';
 import type { Item } from '../engine/generators';
@@ -15,7 +15,7 @@ import { back, go, home, isLocked, knownFor, learnerOf, replace, setLanguage, to
 import { Big, Card, CoinAmount, Screen, TopBar, Txt } from '../ui/kit';
 import { ROW, useLayout, usePalette } from '../ui/theme';
 import { LANG, P, T } from '../ui/i18n';
-import { stopSpeech } from '../services/speech';
+import { speechDebug, stopSpeech, testSpeech } from '../services/speech';
 import { flatten } from '../games/GameHost';
 import { Mechanic, type HostItem } from '../games/mechanics';
 import type { Gender } from '../engine/phrases';
@@ -84,6 +84,46 @@ const word = (st: GameStatus, g: Gender) => T.status[st][g === 'girl' ? 1 : 0];
 const canLock = (p: Profile, game: string) => LANGS.every((l) => PACKS[l].mapOrder.some((x) => x !== game && !isLocked(p, x)));
 const LANG_NAME: Record<Lang, string> = { he: 'עברית', en: 'English' };
 
+/** Voice check (owner, 7 Dec 2026: a Xiaomi phone stayed silent): what the browser reports and what it does with a test
+    line, readable from a screenshot. At the bottom of the page, closed until a parent opens it (keeps the page simple). */
+function VoiceCheck({ onShow }: { onShow: () => void }) {
+  const pal = usePalette();
+  const { s } = useLayout();
+  const [open, setOpen] = useState(false);
+  const [info, setInfo] = useState(speechDebug);
+  const [log, setLog] = useState<string[] | null>(null);
+  const run = async () => {
+    setLog([]);
+    const l = await testSpeech(P.BUTZ_FUN[0].text);
+    setLog(l);
+    setInfo(speechDebug());
+    onShow();
+  };
+  if (!open) {
+    return (
+      <View style={{ alignItems: 'center' }}>
+        <Big label={T.voiceCheck} emoji="🔈" size="s" color={pal.blue} onPress={() => { setInfo(speechDebug()); setOpen(true); onShow(); }} testID="voice-check-open" />
+      </View>
+    );
+  }
+  const line = (label: string, value: string) => <Txt size={13} font="uiMed" color={pal.soft} center={false}>{`${label}: ${value}`}</Txt>;
+  return (
+    <Card style={{ gap: s(6) }}>
+      <View testID="voice-check" style={{ flexDirection: ROW, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: s(8) }}>
+        <Txt size={18} font="uiHeavy" center={false}>{`🔈 ${T.voiceCheck}`}</Txt>
+        <Big label={T.voiceTest} emoji="🔊" size="s" color={pal.blue} onPress={run} testID="voice-test" />
+      </View>
+      {log && log.length ? (
+        <View testID="voice-result"><Txt size={15} font="uiHeavy" center={false}>{log.includes('start') ? T.voiceHeard : T.voiceSilent}</Txt></View>
+      ) : null}
+      {line(T.voiceLabels.browser, info.engine ? info.agent : `${info.agent} (no speechSynthesis)`)}
+      {line(T.voiceLabels.voices, `${info.voices}; ${info.mine.join(', ') || '-'}`)}
+      {line(T.voiceLabels.chosen, info.chosen || '-')}
+      {log && log.length ? line(T.voiceLabels.log, log.join(' → ')) : null}
+    </Card>
+  );
+}
+
 function LevelDots({ level, max, size = 12 }: { level: number; max: number; size?: number }) {
   const pal = usePalette();
   const { s } = useLayout();
@@ -101,6 +141,9 @@ export function ParentArea() {
   const pal = usePalette();
   const { s } = useLayout();
   const sum = useMemo(() => parentSummary(learnerOf(p), p.playMs, p.sessions, Date.now(), P.mapOrder), [p]);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // after the voice check opens or finishes a test, its card is drawn: then bring it into view
+  const showEnd = () => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 80);
   const good = sum.games.filter((g) => g.status === 'good').length;
   const hard = sum.games.filter((g) => g.status === 'hard').length;
   const peak = Math.max(10, ...sum.week.map((d) => d.minutes));
@@ -113,7 +156,7 @@ export function ParentArea() {
           <Txt size={22} font="uiHeavy">{`${T.parents} · ${p.name}`}</Txt>
         </View>
       </TopBar>
-      <ScrollView contentContainerStyle={{ padding: s(12), gap: s(12), alignItems: 'center' }}>
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: s(12), gap: s(12), alignItems: 'center' }}>
         <View style={{ width: '100%', maxWidth: s(640), gap: s(12) }}>
           {/* the language the child plays in: both names always in their own language, so a parent can always switch back */}
           <Card style={{ gap: s(8) }}>
@@ -200,6 +243,7 @@ export function ParentArea() {
           })}
           <Txt size={14} font="uiMed" color={pal.soft}>{T.lockNote}</Txt>
           <Txt size={14} font="uiMed" color={pal.soft}>{T.legend}</Txt>
+          <VoiceCheck onShow={showEnd} />
         </View>
       </ScrollView>
     </Screen>

@@ -23,7 +23,7 @@ function NoVoiceBanner() {
   if (!info.checked || info.hebrew) return null;
   return (
     <Card color="#FFF3C4" style={{ marginHorizontal: s(14), marginTop: s(6) }}>
-      <Txt size={15} font="uiMed" center={false}>{T.noVoice(P.BUTZ)}</Txt>
+      <Txt size={15} font="uiMed" center={false}>{(info.engine ? T.noVoice : T.noEngine)(P.BUTZ)}</Txt>
     </Card>
   );
 }

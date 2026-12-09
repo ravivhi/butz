@@ -41,6 +41,8 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
   const [burst] = useState(1);
   const said = useRef(false);
   const won = result.stars > 0;
+  // nothing won: only "nice try" (owner, 7 Dec 2026), never why; the penalty after three story quits says why
+  const [noneId, none] = result.lost ? ['prize-lost', P.SAY.prizeLost] : ['nice-try', P.SAY.niceTry];
   // an egg the child can hatch (a new one, or one still waiting) makes the pets button glow
   const eggWaiting = untoldEggs(p.pets) > 0 || anEggWaits(p.pets);
   // this game's point opened a new egg: "ביצה חדשה!" right away
@@ -48,7 +50,7 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
   if (!said.current) {
     said.current = true;
     if (won) sfx('win');
-    if (p.settings.autoSpeak) say(g(!won ? (result.lost ? P.SAY.prizeLost : P.SAY.noPrize) : result.early ? P.SAY.sessionEndEarly : P.SAY.sessionEnd, p.gender), { rate: RATE.talk });
+    if (p.settings.autoSpeak) say(g(!won ? none : result.early ? P.SAY.sessionEndEarly : P.SAY.sessionEnd, p.gender), { rate: RATE.talk });
   }
   return (
     <Screen testID="session-end">
@@ -64,7 +66,7 @@ function SessionEnd({ result, again }: { result: SessionResult; again: () => voi
             {result.points ? <View testID="session-points"><Txt size={44} font="uiHeavy">{`+${result.points} 🏆`}</Txt></View> : null}
             {result.gold ? <CoinAmount n={result.gold} kind="gold" plus size={44} testID="session-gold" /> : null}
           </View>
-        ) : <View testID={result.lost ? 'prize-lost' : 'no-prize'} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={26} font="read">{g(result.lost ? P.SAY.prizeLost : P.SAY.noPrize, p.gender)}</Txt></View>}
+        ) : <View testID={noneId} style={{ maxWidth: s(560), paddingHorizontal: s(12) }}><Txt size={26} font="read">{g(none, p.gender)}</Txt></View>}
         {newEgg ? <NewEggCard gender={p.gender} /> : null}
         <View style={{ flexDirection: ROW, gap: s(14), flexWrap: 'wrap', justifyContent: 'center' }}>
           <Big label={P.PET_SAY.home} icon={<EggIcon size={s(40)} wobble={eggWaiting} />} color={pal.purple} glow={eggWaiting} onPress={() => replace({ name: 'pets' })} testID="end-pets" />

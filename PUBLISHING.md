@@ -76,14 +76,15 @@ Change nothing else in `app.json` unless a step below says so.
 
 ## 2b. Correct pronunciation: generate the voice clips (strongly recommended before the store build)
 
-Device voices often mispronounce short pointed Hebrew. The project includes a generator that renders **every line the
-app can say** (about 2,800) with Microsoft's official Azure AI Speech neural Hebrew voice; the clips are bundled into the
-app and played instead of the device voice. **ASK THE OWNER** for an Azure Speech key + region (free tier F0 is enough;
-how to create one: `docs/AUDIO.md`). Never print or commit the key. Then:
+Device voices often mispronounce short pointed Hebrew, and many devices have no working Hebrew voice at all (Samsung's
+speech engine, Chrome on Windows, offline Edge). The project includes a generator that renders **every line the app can
+say** (about 13,400 lines, 240,000 characters) with Microsoft's official Azure AI Speech neural Hebrew voice; the clips
+are bundled into the app and played instead of the device voice. **ASK THE OWNER** for an Azure Speech key + region
+(free tier F0 is enough; how to create one: `docs/AUDIO.md`). Never print or commit the key. Then:
 
 ```bash
-# PowerShell: $env:AZURE_SPEECH_KEY='...'; $env:AZURE_SPEECH_REGION='westeurope'
-npm run audio          # 1.5-2.5 hours on the free tier (waits and retries by itself); rerun = only missing lines
+# PowerShell: $env:AZURE_SPEECH_KEY='...'; $env:AZURE_SPEECH_REGION='westeurope'  (or .secrets/azure-speech.json)
+npm run audio          # about 11 hours on the free tier, minutes on S0 (waits and retries by itself); rerun = only missing lines
 npm run check
 ```
 

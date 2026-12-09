@@ -29,10 +29,9 @@ const both = (n: number): Reward => ({ stars: n, points: n });
 /** Stars and points 🏆 for a finished game (owner, 5 Dec 2026, both languages; the 💡 hint gives nothing, see GameHost):
     - 🎈 balloons: the prize, but nothing when more than half the rounds had a mistake (2 of 3);
     - 🃏 pairs: 1, but nothing above 7 mistakes;
-    - 🕵️ detective, 🧩 puzzle: the prize with at most one mistake, half with 2-3, nothing from 4;
     - ✍️ writing: the prize when at least half was done without guessing, the points only with no mistake;
-    - ❓ missing letter, 🧁 bakery, 🐸 syllable hop: 1 and 1 with at most one mistake, the star alone with 2-3,
-      nothing from 4. */
+    - 🕵️ detective, 🧩 puzzle, ❓ missing letter, 🧁 bakery, 🐸 syllable hop (owner, 7 Dec 2026): the prize with
+      at most one mistake, nothing from two. */
 export function gameReward(r: GameResult): Reward {
   const prize = r.rounds >= PRIZE.manyRounds ? PRIZE.many : PRIZE.game;
   switch (r.game) {
@@ -40,11 +39,10 @@ export function gameReward(r: GameResult): Reward {
     case 'memoryMatch': return both(r.mistakes > 7 ? 0 : PRIZE.game);
     case 'storyDetective': case 'storyPuzzle': {
       const L = r.storyLevel ?? 1;
-      const full = PRIZE.story[L <= 3 ? 0 : L <= 6 ? 1 : 2];
-      return both(r.mistakes <= 1 ? full : r.mistakes <= 3 ? full / 2 : 0);
+      return both(r.mistakes <= 1 ? PRIZE.story[L <= 3 ? 0 : L <= 6 ? 1 : 2] : 0);
     }
     case 'letterTrace': return r.success < PARTIAL ? both(0) : { stars: prize, points: r.mistakes ? 0 : prize };
-    default: return r.mistakes <= 1 ? both(PRIZE.game) : r.mistakes <= 3 ? { stars: PRIZE.game, points: 0 } : both(0);
+    default: return both(r.mistakes <= 1 ? PRIZE.game : 0);
   }
 }
 /** A gold coin on top (owner, 5 Dec 2026): a story game, the detective or the puzzle, finished with no mistake at all. */

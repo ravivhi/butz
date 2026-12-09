@@ -19,7 +19,8 @@ const flag = (name: string): boolean => argv.includes('--' + name);
 // Butz has a woman's voice
 const VOICE = opt('voice') ?? process.env.AZURE_SPEECH_VOICE ?? 'he-IL-HilaNeural';
 const RATE: Record<Spoken['kind'], string> = { sound: '-12%', word: '-8%', talk: '-4%' };
-const FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
+const FIRST: Record<Spoken['kind'], number> = { sound: 0, word: 1, talk: 2 };
+const FORMAT = 'audio-16khz-32kbitrate-mono-mp3';
 const AUDIO_DIR = join(root, 'assets', 'audio');
 const WORKERS = 3;
 
@@ -75,9 +76,15 @@ function writeOutputs(all: Spoken[]): number {
 
 async function main(): Promise<void> {
   const all = allSpokenTexts();
-  const todo = all.filter((s) => !existsSync(join(AUDIO_DIR, fileOf(s))));
+  // letter and syllable sounds first, then words, then sentences: a run cut short (the free tier is slow) still covers
+  // what the child hears most
+  const todo = all.filter((s) => !existsSync(join(AUDIO_DIR, fileOf(s)))).sort((a, b) => FIRST[a.kind] - FIRST[b.kind]);
   const chars = todo.reduce((n, s) => n + speakable(s.text).length, 0);
   console.log(`${all.length} spoken lines, ${todo.length} without audio (${chars} characters), voice ${VOICE}`);
+  for (const kind of ['sound', 'word', 'talk'] as const) {
+    const k = todo.filter((s) => s.kind === kind);
+    console.log(`  ${kind}: ${k.length} lines, ${k.reduce((n, s) => n + speakable(s.text).length, 0)} characters`);
+  }
   if (flag('dry')) return;
   const { key, region } = credentials();
   if (!key || !region) {

@@ -10,6 +10,7 @@ import { FAMILY_STORIES } from './familystories.ts';
 import { MORE_STORIES } from './morestories.ts';
 import { HARD_STORIES, MORE_HARD_STORIES } from './hardstories.ts';
 import { SHORT_STORIES } from './shortstories.ts';
+import { LEVEL_STORIES } from './levelstories.ts';
 
 export type { StoryLevel } from './storygen.ts';
 export interface StoryQuestion { q: string; type: QType; depth: 'literal' | 'detail'; options: { emoji?: string; label: string }[]; answer: number }
@@ -501,7 +502,7 @@ const BASE: Story[] = STORY_ROWS.map((s) => {
     review: 'checked',
   } satisfies Story;
 });
-export const STORIES: Story[] = [...BASE, ...FAMILY_STORIES, ...MORE_STORIES, ...HARD_STORIES, ...SHORT_STORIES, ...MORE_HARD_STORIES];
+export const STORIES: Story[] = [...BASE, ...FAMILY_STORIES, ...MORE_STORIES, ...HARD_STORIES, ...SHORT_STORIES, ...MORE_HARD_STORIES, ...LEVEL_STORIES];
 export const STORY: Record<string, Story> = Object.fromEntries(STORIES.map((s) => [s.id, s]));
 
 /** Options for one fact: the answer plus `n - 1` different wrong labels, shuffled. */

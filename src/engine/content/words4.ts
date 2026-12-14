@@ -58,7 +58,7 @@ export const LONG4_ROWS: MoreRow[] = [
   ['long_tsidpa_im_pnina', 'צִדְפָּה עִם פְּנִינָה', 'צִדְ|פָּה|עִם|פְּ|נִי|נָה', '🦪', 'shell with a pearl'],
   ['long_kof_mastir_einayim', 'קוֹף מַסְתִּיר עֵינַיִם', 'קוֹף|מַסְ|תִּיר|עֵי|נַ|יִם', '🙈', 'monkey covering its eyes'],
   ['long_masait_im_nigrar', 'מַשָּׂאִית עִם נִגְרָר', 'מַ|שָּׂ|אִית|עִם|נִגְ|רָר', '🚛', 'truck with a trailer'],
-  ['long_avodot_bakvish', 'עֲבוֹדוֹת בַּכְּבִישׁ', 'עֲ|בוֹ|דוֹת|בַּ|כְּ|בִישׁ', '��🚧', 'roadworks'],
+  ['long_avodot_bakvish', 'עֲבוֹדוֹת בַּכְּבִישׁ', 'עֲ|בוֹ|דוֹת|בַּ|כְּ|בִישׁ', '👷🚧', 'roadworks'],
   ['long_degel_shodedei_yam', 'דֶּגֶל שׁוֹדְדֵי יָם', 'דֶּ|גֶל|שׁוֹ|דְ|דֵי|יָם', '🏴‍☠️', 'pirate flag'],
   ['long_mitriya_sgura', 'מִטְרִיָּה סְגוּרָה', 'מִטְ|רִ|יָּה|סְ|גוּ|רָה', '🌂', 'closed umbrella'],
   ['long_ktiva_bamahberet', 'כְּתִיבָה בַּמַּחְבֶּרֶת', 'כְּ|תִי|בָה|בַּ|מַּחְ|בֶּ|רֶת', '✍️', 'writing in the notebook'],

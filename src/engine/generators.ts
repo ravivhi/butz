@@ -5,11 +5,11 @@
    child who plays a game 100+ times keeps meeting new items (words.ts + words2.ts, storygen.ts + storyfamily.ts). */
 import { LETTER, LETTERS, SIGN, VOWEL, clusters, consonantIndices, cvSay, cvText, letterIdOf, nfc, vowelOfMark, type LetterInfo, type VowelId, SIMILAR, MARK } from './hebrew.ts';
 import { GAME, type GameId } from './curriculum.ts';
-import { LONG_WORDS, WORDS, type Word } from './content/words.ts';
+import { HOP_WORDS, LONG_WORDS, WORDS, type Word } from './content/words.ts';
 import { STORIES, STORY, type Story, type StoryQuestion } from './content/texts.ts';
 import { playable, storySentences } from './content/stories.ts';
 import { HARD_STORY, SCHEMAS, makeStory, storyPool } from './content/storygen.ts';
-import { knownLetters, readStoriesFor, decodableWords, type Known } from './gating.ts';
+import { canRead, knownLetters, readStoriesFor, decodableWords, type Known } from './gating.ts';
 import { accuracy, gameLevel, notWon, type Learner, type Level } from './learner.ts';
 import type { Rng } from './rng.ts';
 import { pathLength, samplePath, strokesOf, type Pt } from './strokes.ts';
@@ -435,19 +435,22 @@ export function speakSyllable(s: string): string {
     level 5 mostly five. The pond holds up to 6 stones. */
 const HOP_LENS = [[1, 1, 2], [2, 2, 3], [3, 3, 4], [4, 4, 5], [5, 5, 5, 6]];
 const HOP_POOL = [...WORDS.filter((w) => !w.units.includes('X.genuva')), ...LONG_WORDS.filter((w) => w.syl.length <= 6)];
+/** The words the child reads (all but the starting check, which shows pictures) include the one-syllable HOP_WORDS. */
+const HOP_READ = [...HOP_POOL, ...HOP_WORDS];
 
 function gHop(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
   const L = levelOf(spec, ctx);
   // the child reads the word (owner, 2 Dec 2026); the starting check, which tests sounds, still shows a picture
   const read = spec.mode !== 'placement';
+  const words = read ? HOP_READ : HOP_POOL;
   // the easiest level keeps to words the child can decode (when there are enough of them)
-  const dec = read && L === 1 ? new Set(decodableWords(ctx.known).map((w) => w.id)) : null;
+  const easy = read && L === 1;
   const pool = (k: number) => {
-    const all = HOP_POOL.filter((w) => w.syl.length === k);
-    const mine = dec ? all.filter((w) => dec.has(w.id)) : [];
+    const all = words.filter((w) => w.syl.length === k);
+    const mine = easy ? all.filter((w) => canRead(w.units, ctx.known)) : [];
     return mine.length >= 4 ? mine : all;
   };
-  const lens = byLevel(HOP_LENS, L).filter((k) => HOP_POOL.some((w) => w.syl.length === k));
+  const lens = byLevel(HOP_LENS, L).filter((k) => words.some((w) => w.syl.length === k));
   const byLen = new Map([...new Set(lens)].map((k) => [k, byFreshness(pool(k), wKey, ctx)]));
   return Array.from({ length: n }, () => {
     const list = byLen.get(ctx.rng.pick(lens))!;

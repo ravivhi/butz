@@ -124,6 +124,9 @@ function chooseGaps(slots: number[], k: number, must: number | undefined, rng: R
   return rng.pick(spread.length ? spread : ok) ?? slots.slice(0, k);
 }
 
+/** The Missing Letter hides letters of single words (names of two words are for the Word Bakery). */
+const MISS_WORDS = EN_WORDS.filter((w) => !w.text.includes(' '));
+
 function gMissing(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
   const L = levelOf(spec, ctx);
   const focus = focusOf(spec);
@@ -136,9 +139,9 @@ function gMissing(spec: ActivitySpec, ctx: GenCtx, n: number): Item[] {
   const items: Item[] = [];
   for (let i = 0; i < n; i++) {
     const want = focus && EN_LETTER[focus] && (i === 0 || ctx.rng.chance(0.6)) ? focus : undefined;
-    let pool = EN_WORDS.filter((w) => !used.has(w.id) && inRange(w) && fits(w, want));
-    if (!pool.length && want) pool = EN_WORDS.filter((w) => !used.has(w.id) && w.text.includes(want) && w.text.length > nGaps);
-    if (!pool.length) pool = EN_WORDS.filter((w) => !used.has(w.id) && inRange(w) && fits(w));
+    let pool = MISS_WORDS.filter((w) => !used.has(w.id) && inRange(w) && fits(w, want));
+    if (!pool.length && want) pool = MISS_WORDS.filter((w) => !used.has(w.id) && w.text.includes(want) && w.text.length > nGaps);
+    if (!pool.length) pool = MISS_WORDS.filter((w) => !used.has(w.id) && inRange(w) && fits(w));
     if (!pool.length) break;
     const w = byFreshness(pool, wKey, ctx)[0];
     used.add(w.id);

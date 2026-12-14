@@ -4,7 +4,7 @@ import { DEFAULT_SPINE, GAMES, type GameId } from './curriculum.ts';
 import { LETTER, LETTERS, clusters, letterIdOf } from './hebrew.ts';
 import { generate, levelOf, PICK_LETTERS, type ActivitySpec, type GenCtx, type Item } from './generators.ts';
 import { canRead, knownUnits, practiceable } from './gating.ts';
-import { MASTERY, adjustLevel, gameLevel, introduce, markSeen, maxLevel, newLearner, record, winStory, type Learner, type Level } from './learner.ts';
+import { MASTERY, adjustGameLevel, adjustLevel, gameLevel, introduce, markSeen, maxLevel, newLearner, record, winStory, type Learner, type Level } from './learner.ts';
 import { tooNewEmoji } from './validate.ts';
 import { freePlaySpec, nextToIntroduce, openPlaySpec, planSession, practiceFocus } from './planner.ts';
 import { answerPlacement, currentItem, startPlacement } from './placement.ts';
@@ -17,13 +17,21 @@ import { FAMILY_STORIES } from './content/familystories.ts';
 import { MORE_STORIES } from './content/morestories.ts';
 import { HARD_STORIES, MORE_HARD_STORIES } from './content/hardstories.ts';
 import { LEVEL_STORIES } from './content/levelstories.ts';
+import { EXTRA_STORIES } from './content/extrastories.ts';
+import { MIA_STORIES } from './content/miastories.ts';
 import { SHORT_STORIES } from './content/shortstories.ts';
 import { EN_STORIES } from './en/stories.ts';
 import { EN_MORE_ROWS } from './en/morestories.ts';
-import { LONG_WORDS, WORD } from './content/words.ts';
+import { EN_EXTRA_ROWS } from './en/extrastories.ts';
+import { EN_NOGA_ROWS } from './en/nogastories.ts';
+import { HOP_WORDS, LONG_WORDS, WORD, WORDS, type Word } from './content/words.ts';
 import type { MoreRow } from './content/words2.ts';
 import { WORDS3_ROWS } from './content/words3.ts';
 import { LONG4_ROWS } from './content/words4.ts';
+import { WORDS5_ROWS } from './content/words5.ts';
+import { LONG6_ROWS } from './content/words6.ts';
+import { WORDS7_ROWS } from './content/words7.ts';
+import { LONG8_ROWS } from './content/words8.ts';
 import { enGenerate } from './en/generators.ts';
 import { PACKS } from './pack.ts';
 import { nfc } from './hebrew.ts';
@@ -217,10 +225,10 @@ test('Word Bakery: eight hidden levels, from two parts to names of seven parts, 
   }
   assert.equal(maxLevel('wordBakery'), 8);
   const l = learnerWith(DEFAULT_SPINE);
-  for (let i = 0; i < 40; i++) adjustLevel(l, 'wordBakery', 0);
-  assert.equal(gameLevel(l, 'wordBakery'), 8, 'successes climb to the hardest level');
-  for (let i = 0; i < 6; i++) adjustLevel(l, 'wordBakery', 2);
-  assert.ok(gameLevel(l, 'wordBakery') < 8, 'misses make it easier');
+  for (let i = 0; i < 40; i++) adjustGameLevel(l, 'wordBakery', 0, false);
+  assert.equal(gameLevel(l, 'wordBakery'), 8, 'perfect games climb to the hardest level');
+  for (let i = 0; i < 6; i++) adjustGameLevel(l, 'wordBakery', 2, false);
+  assert.ok(gameLevel(l, 'wordBakery') < 8, 'games with mistakes make it easier');
 });
 
 test('levels: placement and show-me are easy, supported practice is at most level 2', () => {
@@ -364,7 +372,9 @@ test('gating thresholds', () => {
   assert.ok(!practiceable('W2', l, knownUnits(l)), 'one two-syllable word is not enough');
   const l2 = learnerWith(spineUpTo('V.e'));
   assert.ok(practiceable('W2', l2, knownUnits(l2)));
-  assert.ok(!practiceable('W3', l2, knownUnits(l2)));
+  // with the words of 14 Dec 2026 three-syllable words are readable from the second vowel (V.i) on
+  const l1 = learnerWith(spineUpTo('L.finalNun'));
+  assert.ok(!practiceable('W3', l1, knownUnits(l1)));
   const l3 = learnerWith(spineUpTo('V.u'));
   assert.ok(practiceable('W3', l3, knownUnits(l3)));
 });
@@ -539,6 +549,30 @@ test('a hundred and sixty more stories (owner, 9 Dec 2026, two batches): twenty 
   assert.ok(LEVEL_STORIES.every((s) => !ids.has(s.id)), 'new ids');
 });
 
+test('easier stories for longer stays at the first levels (owner, 14 Dec 2026): forty more in Hebrew at each of levels 1-6, thirty more in English at each level', () => {
+  for (const L of STORY_LEVELS) {
+    assert.equal(EXTRA_STORIES.filter((s) => s.level === L).length, L <= 6 ? 40 : 0, `Hebrew: level ${L}`);
+    assert.equal(EN_EXTRA_ROWS.filter((r) => r[2] === L).length, 30, `English: level ${L}`);
+  }
+  checkHandWritten(EXTRA_STORIES);
+  assert.ok(EXTRA_STORIES.every((s) => storySentences(s).every((t) => !t.startsWith('*'))));
+  const ids = new Set([...FAMILY_STORIES, ...MORE_STORIES, ...HARD_STORIES, ...SHORT_STORIES, ...MORE_HARD_STORIES, ...LEVEL_STORIES].map((s) => s.id));
+  assert.ok(EXTRA_STORIES.every((s) => !ids.has(s.id)), 'new ids');
+});
+
+test('family stories (owner, 14 Dec 2026): ten at each level about Mia in Hebrew and about Noga in English', () => {
+  for (const L of STORY_LEVELS) {
+    assert.equal(MIA_STORIES.filter((s) => s.level === L).length, 10, `Hebrew: level ${L}`);
+    assert.equal(EN_NOGA_ROWS.filter((r) => r[2] === L).length, 10, `English: level ${L}`);
+  }
+  checkHandWritten(MIA_STORIES);
+  const mia = nfc('מִיָּה');
+  assert.ok(MIA_STORIES.every((s) => storySentences(s).some((t) => nfc(t).includes(mia))), 'Mia is in every Hebrew story');
+  assert.ok(EN_NOGA_ROWS.every((r) => r[3].flat().some((t) => /\bNoga\b/.test(t))), 'Noga is in every English story');
+  const ids = new Set([...FAMILY_STORIES, ...MORE_STORIES, ...HARD_STORIES, ...SHORT_STORIES, ...MORE_HARD_STORIES, ...LEVEL_STORIES, ...EXTRA_STORIES].map((s) => s.id));
+  assert.ok(MIA_STORIES.every((s) => !ids.has(s.id)), 'new ids');
+});
+
 test('thirty more words for every level of the Word Bakery and The Missing Letter (owner, 9 Dec 2026)', () => {
   const parts = (rows: MoreRow[]) => rows.map((r) => r[2].split('|').length);
   const single = parts(WORDS3_ROWS), long = parts(LONG4_ROWS);
@@ -551,10 +585,29 @@ test('thirty more words for every level of the Word Bakery and The Missing Lette
   assert.ok(LONG4_ROWS.every((r) => longIds.has(r[0])));
 });
 
-test('hard stories (owner, 9 Dec 2026): at levels 7-8 both story games, in both languages, choose from forty hand-written stories at each level, none again until all are won, and their answers have no pictures', () => {
+test('more words (owner, 14 Dec 2026): three hundred more for every level of the Word Bakery and the Missing Letter, two hundred for every level of the Syllable Hop', () => {
+  const ids = new Set([...WORDS5_ROWS, ...WORDS7_ROWS].map((r) => r[0])), nameIds = new Set([...LONG6_ROWS, ...LONG8_ROWS].map((r) => r[0]));
+  const words = WORDS.filter((w) => ids.has(w.id)), names = LONG_WORDS.filter((w) => nameIds.has(w.id));
+  for (const k of [2, 3, 4]) assert.equal(words.filter((w) => w.syl.length === k).length, 300, `${k} syllables`);
+  for (const [k, n] of [[5, 100], [6, 200], [7, 100]]) assert.equal(names.filter((w) => w.syl.length === k).length, n, `names of ${k} parts`);
+  assert.equal(HOP_WORDS.length, 100);
+  const range = (ws: Word[], lo: number, hi: number) => ws.filter((w) => w.syl.length >= lo && w.syl.length <= hi).length;
+  const plain = words.filter((w) => !w.units.includes('X.genuva'));
+  [[2, 2], [2, 3], [3, 3], [3, 4], [4, 6]].forEach(([lo, hi], i) => assert.ok(range(plain, lo, hi) >= 300, `Missing Letter L${i + 1}`));
+  [[2, 2], [2, 3], [3, 3], [3, 4], [4, 4], [4, 5], [5, 6], [6, 7]].forEach(([lo, hi], i) => assert.ok(range([...words, ...names], lo, hi) >= 300, `Word Bakery L${i + 1}`));
+  const hop = [...plain, ...names.filter((w) => w.syl.length <= 6), ...HOP_WORDS];
+  [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6]].forEach(([lo, hi], i) => assert.ok(range(hop, lo, hi) >= 200, `Syllable Hop L${i + 1}`));
+  // the one-syllable words have no picture: the child reads them in the game, the starting check never shows them
+  const played = new Set(Array.from({ length: 30 }, (_, seed) => play('syllableHop', 1, seed + 1)).flat().map((it) => it.word!.id));
+  assert.ok(HOP_WORDS.some((w) => played.has(w.id)), 'the one-syllable words are played');
+  const probe = generate({ game: 'syllableHop', skill: 'PA.count', mode: 'placement', n: 20 }, ctxFor(newLearner(), 1));
+  assert.ok(probe.every((it) => it.show?.emoji), 'the starting check shows pictures');
+});
+
+test('hard stories (owner, 9 Dec 2026): at levels 7-8 both story games, in both languages, choose from forty or more hand-written stories at each level, none again until all are won, and their answers have no pictures', () => {
   for (const [lang, all, gen] of [['he', STORIES, generate], ['en', EN_STORIES, (spec: ActivitySpec, ctx: GenCtx) => enGenerate(spec, ctx, 1)]] as const) {
     const hard = all.filter((s) => s.level >= 7);
-    for (const L of [7, 8]) assert.equal(all.filter((s) => s.level === L).length, 40, `${lang}: forty at level ${L}`);
+    for (const L of [7, 8]) assert.equal(all.filter((s) => s.level === L).length, lang === 'he' ? 50 : 80, `${lang}: stories at level ${L}`);
     assert.deepEqual([...PACKS[lang].storyIds(7)].sort(), hard.map((s) => s.id).sort(), `${lang}: one round for levels 7-8`);
     assert.deepEqual(PACKS[lang].storyIds(8), PACKS[lang].storyIds(7));
     const l = learnerWith(DEFAULT_SPINE);
@@ -595,4 +648,5 @@ test('emoji newer than Unicode 13 are rejected', () => {
   assert.deepEqual(tooNewEmoji('🪑🦫🫖'), []);
   assert.equal(tooNewEmoji('🪹').length, 1);
   assert.equal(tooNewEmoji('🫏').length, 1);
+  assert.equal(tooNewEmoji('\uFFFD').length, 1, 'an emoji broken by an editor');
 });

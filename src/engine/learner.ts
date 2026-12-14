@@ -97,6 +97,20 @@ export function adjustLevel(l: Learner, game: string, help: 0 | 1 | 2): Level {
   return gameLevel(l, game);
 }
 
+/** The story games (owner, 14 Dec 2026), and since then also the Syllable Hop, the Missing Letter and the Word Bakery, move
+    once per game, not per answer: a game with no mistake and no 💡 climbs 0.2 of a level at every level (five such games a
+    level); one mistake keeps the level; two mistakes or the 💡 go down half a level. */
+export const GAME_STEP = { up: 0.2, down: -0.5 };
+const ONCE_PER_GAME = new Set(['syllableHop', 'missingLetter', 'wordBakery']);
+export const levelPerGame = (game: string): boolean => game.startsWith('story') || ONCE_PER_GAME.has(game);
+export function adjustGameLevel(l: Learner, game: string, mistakes: number, hinted: boolean): Level {
+  l.levels ??= {};
+  const delta = hinted || mistakes >= 2 ? GAME_STEP.down : mistakes === 1 ? 0 : GAME_STEP.up;
+  const r = Math.max(1, Math.min(maxLevel(game) + 0.99, (l.levels[game] ?? 1) + delta));
+  l.levels[game] = Math.round(r * 100) / 100;
+  return gameLevel(l, game);
+}
+
 /** Remember that content was shown now (so it is not repeated soon). Keeps the map bounded. */
 export function markSeen(l: Learner, keys: string[], now: number): void {
   l.seen ??= {};

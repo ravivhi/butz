@@ -6,6 +6,11 @@ import { analyzeWord, nfc, type Analysis } from '../hebrew.ts';
 import { LONG_ROWS, MORE_ROWS } from './words2.ts';
 import { WORDS3_ROWS } from './words3.ts';
 import { LONG4_ROWS } from './words4.ts';
+import { WORDS5_ROWS } from './words5.ts';
+import { LONG6_ROWS } from './words6.ts';
+import { WORDS7_ROWS } from './words7.ts';
+import { LONG8_ROWS } from './words8.ts';
+import { HOP_ROWS } from './hopwords.ts';
 
 export interface Word extends Analysis {
   id: string;
@@ -382,8 +387,10 @@ const toWord = ([id, text, syl, emoji, en, f]: Row): Word => {
   return { id, text: t, syl: syllables, emoji, en, say: f?.say, katan: f?.katan, level, review: 'checked', ...a };
 };
 
-export const WORDS: Word[] = [...ROWS, ...MORE_ROWS, ...WORDS3_ROWS].map(toWord);
-/** Long words and names of several words (words2.ts, words4.ts) for the hard levels of the Syllable Hop and the Word Bakery. */
-export const LONG_WORDS: Word[] = [...LONG_ROWS, ...LONG4_ROWS].map(toWord);
+export const WORDS: Word[] = [...ROWS, ...MORE_ROWS, ...WORDS3_ROWS, ...WORDS5_ROWS, ...WORDS7_ROWS].map(toWord);
+/** Long words and names of several words (words2.ts, words4.ts, words6.ts, words8.ts) for the hard levels of the Syllable Hop and the Word Bakery. */
+export const LONG_WORDS: Word[] = [...LONG_ROWS, ...LONG4_ROWS, ...LONG6_ROWS, ...LONG8_ROWS].map(toWord);
+/** One-syllable words that only the Syllable Hop shows (hopwords.ts): read, so without a picture. */
+export const HOP_WORDS: Word[] = HOP_ROWS.map(([id, text]) => toWord([id, text, text, '', '']));
 
 export const WORD: Record<string, Word> = Object.fromEntries(WORDS.map((w) => [w.id, w]));

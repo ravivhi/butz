@@ -2,6 +2,8 @@
    split into syllables (the Word Bakery's blocks). Lower case. Every emoji exists in Unicode 13 (validate.ts).
    Pure TypeScript. */
 import { enUnits } from './letters.ts';
+import { MORE_EN_WORD_ROWS } from './morewords.ts';
+import { EXTRA_EN_WORD_ROWS } from './extrawords.ts';
 
 export interface EnWord { id: string; text: string; syl: string[]; emoji: string; units: string[]; level: 'W1' | 'W2' | 'W3' }
 
@@ -56,10 +58,11 @@ const ROWS: [string, string][] = [
 ];
 
 const toWord = ([parts, emoji]: [string, string]): EnWord => {
-  const syl = parts.split('|');
-  const text = syl.join('');
-  return { id: 'en_' + text, text, syl, emoji, units: enUnits(text), level: syl.length === 1 ? 'W1' : syl.length === 2 ? 'W2' : 'W3' };
+  // a name of two or three words (morewords7-8.ts, extrawords13-16.ts) has spaces between its words, which also part syllables
+  const syl = parts.split(/[| ]/);
+  const text = parts.replace(/\|/g, '');
+  return { id: 'en_' + text.replace(/ /g, '_'), text, syl, emoji, units: enUnits(text), level: syl.length === 1 ? 'W1' : syl.length === 2 ? 'W2' : 'W3' };
 };
 
-export const EN_WORDS: EnWord[] = ROWS.map(toWord);
+export const EN_WORDS: EnWord[] = [...ROWS, ...MORE_EN_WORD_ROWS, ...EXTRA_EN_WORD_ROWS].map(toWord);
 export const EN_WORD: Record<string, EnWord> = Object.fromEntries(EN_WORDS.map((w) => [w.id, w]));

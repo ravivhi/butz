@@ -1,7 +1,7 @@
 /* Content invariants (SPEC §3, R-H9): returns a list of problems; empty = valid. Used by tests and `npm run validate`.
    Every Hebrew string the child sees or hears is linted for pointing typos (lintText in hebrew.ts). */
 import { LETTER, clusters, lintText, nfc } from './hebrew.ts';
-import { LONG_WORDS, WORDS } from './content/words.ts';
+import { HOP_WORDS, LONG_WORDS, WORDS } from './content/words.ts';
 import { SENTENCES, SIGHT_WORDS, STORIES } from './content/texts.ts';
 import { NOTEBOOKS, STICKERS_PER_NOTEBOOK } from './content/stickers.ts';
 import { PETS, allPetTexts } from './content/pets.ts';
@@ -33,9 +33,10 @@ export const LINT_OK = new Set([
 ].map(nfc));
 
 /** Emoji added after Unicode 13 (2020) show as empty boxes on older tablets. Symbols & Pictographs Extended-A (U+1FA70…)
-    is the block that keeps growing; the ranges below are the ones that existed by Unicode 13. */
+    is the block that keeps growing; the ranges below are the ones that existed by Unicode 13. U+FFFD (an emoji broken
+    by an editor) shows as a box everywhere. */
 const EXT_A_OK: [number, number][] = [[0x1FA70, 0x1FA74], [0x1FA78, 0x1FA7A], [0x1FA80, 0x1FA86], [0x1FA90, 0x1FAA8], [0x1FAB0, 0x1FAB6], [0x1FAC0, 0x1FAC2], [0x1FAD0, 0x1FAD6]];
-const NEWER = new Set([0x1F6DD, 0x1F6DE, 0x1F6DF, 0x1F7F0, 0x1F979, 0x1F9CC]);
+const NEWER = new Set([0x1F6DD, 0x1F6DE, 0x1F6DF, 0x1F7F0, 0x1F979, 0x1F9CC, 0xFFFD]);
 export function tooNewEmoji(s: string): string[] {
   return [...s].filter((ch) => {
     const cp = ch.codePointAt(0)!;
@@ -85,6 +86,16 @@ export function validateContent(): string[] {
     emojis.set(w.emoji, w.id);
     checkPointed(where, w.text, e);
     checkEmoji(where, w.emoji, e);
+  }
+  for (const w of HOP_WORDS) {
+    const where = `hop word ${w.id}`;
+    if (ids.has(w.id)) e.push(`${where}: duplicate id`);
+    ids.add(w.id);
+    if (texts.has(w.text)) e.push(`${where}: duplicate text`);
+    texts.add(w.text);
+    if (w.syl.length !== 1 || w.vowels.length !== 1 || w.units.includes('X.genuva') || clusters(w.text)[0]?.vowel === 'sheva') e.push(`${where}: not one syllable`);
+    if (w.letters.some((l) => !LETTER[l])) e.push(`${where}: unknown letter`);
+    checkPointed(where, w.text, e);
   }
   for (const s of SIGHT_WORDS) checkPointed(`sight ${s.id}`, s.text, e);
   for (const s of SENTENCES) {

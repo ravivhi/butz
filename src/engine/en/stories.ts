@@ -6,6 +6,8 @@ import type { Story, StoryQuestion, StoryLevel } from '../content/stories.ts';
 import type { QType } from '../content/storygen.ts';
 import { enTextWords } from './letters.ts';
 import { EN_MORE_ROWS } from './morestories.ts';
+import { EN_EXTRA_ROWS } from './extrastories.ts';
+import { EN_NOGA_ROWS } from './nogastories.ts';
 
 type Q = [q: string, type: QType, options: [emoji: string, label: string][], answer: number];
 
@@ -479,6 +481,8 @@ export const EN_STORIES: Story[] = [
     ['Why does Nutty laugh?', 'why', [['😂', 'her bad memory planted a new forest'], ['🎉', 'it is her birthday'], ['🤡', 'the rabbit tells a joke']], 0],
   ], [0, 1, 4, 6, 8, 10, 12]),
   ...EN_MORE_ROWS.map((r) => story(...r)),
+  ...EN_EXTRA_ROWS.map((r) => story(...r)),
+  ...EN_NOGA_ROWS.map((r) => story(...r)),
 ];
 
 export const EN_STORY: Record<string, Story> = Object.fromEntries(EN_STORIES.map((s) => [s.id, s]));

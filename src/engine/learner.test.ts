@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, LEVELS, adjustLevel, closeReview, confusions, gameLevel, introduce, isMasteredNow, markSeen, newLearner, notWon, record, reviewDue, winStory, type Attempt } from './learner.ts';
+import { DAY, LEVELS, adjustGameLevel, adjustLevel, closeReview, confusions, gameLevel, introduce, isMasteredNow, levelPerGame, markSeen, newLearner, notWon, record, reviewDue, winStory, type Attempt } from './learner.ts';
 import { buyNotebook, envelopePrice, gameReward, goldCoins, itemCredit, newWallet, notebookPrice, openEnvelope, PRICES, prizeLost, storyBegins, storyEnds, storyLeft } from './economy.ts';
 import { NOTEBOOK, isShiny, notebooksFor } from './content/stickers.ts';
 import { makeRng } from './rng.ts';
@@ -238,32 +238,73 @@ test('seen content is remembered and bounded', () => {
   assert.ok(Object.keys(l.seen).length <= 3000);
 });
 
-test('hidden levels: every game starts easy, successes raise it, misses lower it, within its levels', () => {
+test('hidden levels per answer (balloons, memory, writing): every game starts easy, successes raise it, misses lower it, within its levels', () => {
   const l = newLearner();
-  assert.equal(gameLevel(l, 'wordBakery'), 1);
+  assert.equal(gameLevel(l, 'balloonPop'), 1);
   const ups = Math.ceil(1 / LEVELS.up);
-  for (let i = 0; i < ups; i++) adjustLevel(l, 'wordBakery', 0);
-  assert.equal(gameLevel(l, 'wordBakery'), 2, `${ups} right answers in a row move up one level`);
-  assert.equal(gameLevel(l, 'missingLetter'), 1, 'levels are per game');
-  adjustLevel(l, 'wordBakery', 1);
-  assert.equal(gameLevel(l, 'wordBakery'), 2, 'one slip right after a level change does not undo it');
-  for (let i = 0; i < 4; i++) adjustLevel(l, 'wordBakery', 2);
-  assert.equal(gameLevel(l, 'wordBakery'), 1, 'repeated misses make it easier');
-  for (let i = 0; i < 100; i++) adjustLevel(l, 'wordBakery', 0);
-  assert.equal(gameLevel(l, 'wordBakery'), 8, 'capped at the hardest level (the Word Bakery has 8)');
-  for (let i = 0; i < 100; i++) adjustLevel(l, 'missingLetter', 0);
-  assert.equal(gameLevel(l, 'missingLetter'), 5, 'most games have 5');
-  for (let i = 0; i < 100; i++) adjustLevel(l, 'wordBakery', 2);
-  assert.equal(gameLevel(l, 'wordBakery'), 1, 'never below the easiest level');
+  for (let i = 0; i < ups; i++) adjustLevel(l, 'balloonPop', 0);
+  assert.equal(gameLevel(l, 'balloonPop'), 2, `${ups} right answers in a row move up one level`);
+  assert.equal(gameLevel(l, 'memoryMatch'), 1, 'levels are per game');
+  adjustLevel(l, 'balloonPop', 1);
+  assert.equal(gameLevel(l, 'balloonPop'), 2, 'one slip right after a level change does not undo it');
+  for (let i = 0; i < 4; i++) adjustLevel(l, 'balloonPop', 2);
+  assert.equal(gameLevel(l, 'balloonPop'), 1, 'repeated misses make it easier');
+  for (let i = 0; i < 100; i++) adjustLevel(l, 'balloonPop', 0);
+  assert.equal(gameLevel(l, 'balloonPop'), 5, 'capped at the hardest level (these games have 5)');
+  for (let i = 0; i < 100; i++) adjustLevel(l, 'balloonPop', 2);
+  assert.equal(gameLevel(l, 'balloonPop'), 1, 'never below the easiest level');
 });
 
 test('hidden levels: a child who mostly succeeds climbs, one who mostly needs help stays low', () => {
   const rng = makeRng(3);
   const good = newLearner(), weak = newLearner();
   for (let i = 0; i < 60; i++) {
-    adjustLevel(good, 'storyDetective', rng.chance(0.85) ? 0 : 1);
-    adjustLevel(weak, 'storyDetective', rng.chance(0.4) ? 0 : 2);
+    adjustLevel(good, 'balloonPop', rng.chance(0.85) ? 0 : 1);
+    adjustLevel(weak, 'balloonPop', rng.chance(0.4) ? 0 : 2);
   }
-  assert.ok(gameLevel(good, 'storyDetective') >= 4, `good: ${gameLevel(good, 'storyDetective')}`);
-  assert.ok(gameLevel(weak, 'storyDetective') <= 2, `weak: ${gameLevel(weak, 'storyDetective')}`);
+  assert.ok(gameLevel(good, 'balloonPop') >= 4, `good: ${gameLevel(good, 'balloonPop')}`);
+  assert.ok(gameLevel(weak, 'balloonPop') <= 2, `weak: ${gameLevel(weak, 'balloonPop')}`);
+});
+
+test('story games (owner, 14 Dec 2026): the level moves once per story, five perfect stories a level; one mistake keeps it, two or the hint lower it', () => {
+  const l = newLearner();
+  const level = () => gameLevel(l, 'storyDetective');
+  const perfect = (n: number) => { for (let i = 0; i < n; i++) adjustGameLevel(l, 'storyDetective', 0, false); };
+  perfect(4);
+  assert.equal(level(), 1, 'four perfect stories stay at level 1');
+  perfect(1);
+  assert.equal(level(), 2, 'the fifth moves up');
+  adjustGameLevel(l, 'storyDetective', 1, false);
+  assert.equal(l.levels?.storyDetective, 2, 'one mistake keeps the level');
+  perfect(10);
+  assert.equal(level(), 4, 'five perfect stories at level 2 and five at level 3');
+  perfect(20);
+  assert.equal(level(), 8, 'and so on up to level 8');
+  adjustGameLevel(l, 'storyDetective', 2, false);
+  assert.equal(level(), 7, 'two mistakes go down');
+  adjustGameLevel(l, 'storyDetective', 0, true);
+  assert.equal(l.levels?.storyDetective, 7, 'so does the hint');
+  assert.equal(gameLevel(l, 'storyPuzzle'), 1, 'levels are per game');
+  perfect(100);
+  assert.equal(level(), 8, 'capped at level 8');
+  for (let i = 0; i < 100; i++) adjustGameLevel(l, 'storyDetective', 3, false);
+  assert.equal(level(), 1, 'never below level 1');
+});
+
+test('the Syllable Hop, the Missing Letter and the Word Bakery (owner, 14 Dec 2026): the level moves once per game, as in the story games', () => {
+  for (const game of ['storyDetective', 'storyPuzzle', 'syllableHop', 'missingLetter', 'wordBakery']) assert.ok(levelPerGame(game), game);
+  for (const game of ['balloonPop', 'memoryMatch', 'letterTrace']) assert.ok(!levelPerGame(game), game);
+  for (const [game, max] of [['syllableHop', 5], ['missingLetter', 5], ['wordBakery', 8]] as const) {
+    const l = newLearner();
+    for (let i = 0; i < 4; i++) adjustGameLevel(l, game, 0, false);
+    assert.equal(gameLevel(l, game), 1, `${game}: four perfect games stay at level 1`);
+    adjustGameLevel(l, game, 0, false);
+    assert.equal(gameLevel(l, game), 2, `${game}: the fifth moves up`);
+    adjustGameLevel(l, game, 1, false);
+    assert.equal(gameLevel(l, game), 2, `${game}: one mistake keeps the level`);
+    adjustGameLevel(l, game, 0, true);
+    assert.equal(gameLevel(l, game), 1, `${game}: the hint goes down`);
+    for (let i = 0; i < 100; i++) adjustGameLevel(l, game, 0, false);
+    assert.equal(gameLevel(l, game), max, `${game}: capped at level ${max}`);
+  }
 });

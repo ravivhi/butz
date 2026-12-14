@@ -2,14 +2,15 @@
    Silent by default (v1.1): nothing is spoken unless the child taps 🔊 / 💡 or a speaking tile. Feedback is sound
    effects and animation. The parent setting "autoSpeak" restores read-aloud stimuli, praise and stories.
    v1.3: instructions are written above the game, games with a letter picker start with it,
-   and every scored answer moves the game's hidden level (adjustLevel).
+   and every scored answer moves the game's hidden level (adjustLevel; the story games, the Syllable Hop, the Missing Letter
+   and the Word Bakery move once per game, adjustGameLevel).
    Owner, 28 Nov 2026: no instructions card - a game starts at once (only the letter picker opens first); using the 💡
    hint makes that answer count as not right and the whole game gives no stars. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import type { GameId } from '../engine/curriculum';
 import type { ActivitySpec, Item } from '../engine/generators';
-import { adjustLevel, closeReview, gameLevel, introduce, markSeen, record, dayKey, winStory, type Attempt, type Level } from '../engine/learner';
+import { adjustGameLevel, adjustLevel, closeReview, gameLevel, introduce, levelPerGame, markSeen, record, dayKey, winStory, type Attempt, type Level } from '../engine/learner';
 import { gameReward, goldCoins, isStoryGame, itemCredit, prizeLost, storyBegins, storyEnds } from '../engine/economy';
 import { addPoint } from '../engine/pets';
 import { makeRng } from '../engine/rng';
@@ -33,7 +34,7 @@ const seenKeys = (it: HostItem): string[] => [
 /** Games whose item is heard, not seen: their 🔊 button wiggles until tapped (nothing plays by itself). */
 const LISTEN: GameId[] = ['syllableHop'];
 /** Games of independent items: when the hidden level changes mid-activity, the remaining items follow it at once. */
-const RELEVEL = new Set<GameId>(['syllableHop', 'balloonPop', 'wordBakery', 'missingLetter']);
+const RELEVEL = new Set<GameId>(['balloonPop']);
 
 
 /** The child's units plus units lent to a free-play activity (every game is open from the map). */
@@ -184,7 +185,8 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     updateProfile((p) => {
       const l = learnerOf(p);
       record(l, a);
-      if (spec?.mode === 'demo') return;
+      // these games' level moves once, when the game ends (adjustGameLevel)
+      if (spec?.mode === 'demo' || levelPerGame(it.game)) return;
       const before = gameLevel(l, it.game);
       const after = adjustLevel(l, it.game, raw);
       if (after !== before) lv.moved = after;
@@ -271,6 +273,7 @@ export function GameHost({ plan, onFinish, onExit }: { plan: ActivitySpec[]; onF
     const pay = { ...won, gold: goldCoins(spec.game, st.current.mistakes, hinted, story?.level), lost: false };
     updateProfile((p) => {
       if (spec.mode === 'review') closeReview(learnerOf(p), spec.skill, scored, Date.now());
+      if (spec.mode !== 'demo' && levelPerGame(spec.game)) adjustGameLevel(learnerOf(p), spec.game, st.current.mistakes, hinted);
       if (isStoryGame(spec.game)) {
         storyEnds(p.wallet);
         if (won.stars && story) winStory(learnerOf(p), story.id, P.storyIds(story.level));

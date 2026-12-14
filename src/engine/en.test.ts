@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EN_LETTERS, EN_LETTER, EN_SAME_SOUND, EN_SPINE } from './en/letters.ts';
 import { EN_WORDS } from './en/words.ts';
+import { MORE_EN_WORD_ROWS } from './en/morewords.ts';
+import { EXTRA_EN_WORD_ROWS } from './en/extrawords.ts';
 import { EN_STORIES } from './en/stories.ts';
 import { EN_GAMES, EN_MAP_ORDER, enOpenPlaySpec } from './en/games.ts';
 import { enGenerate } from './en/generators.ts';
@@ -47,13 +49,24 @@ test('english: picture words are lower case, join their syllables, each has its 
   assert.equal(new Set(EN_WORDS.map((w) => w.id)).size, EN_WORDS.length, 'unique words');
   assert.equal(new Set(EN_WORDS.map((w) => w.emoji)).size, EN_WORDS.length, 'unique pictures');
   for (const w of EN_WORDS) {
-    assert.match(w.text, /^[a-z]+$/, w.text);
-    assert.equal(w.syl.join(''), w.text);
+    assert.match(w.text, /^[a-z]+( [a-z]+)*$/, w.text);
+    assert.equal(w.syl.join(''), w.text.replace(/ /g, ''));
     assert.deepEqual(tooNewEmoji(w.emoji), [], w.text);
   }
   for (const l of EN_LETTERS) if (l.id !== 'x') assert.ok(EN_WORDS.some((w) => w.text[0] === l.id), l.id);
   for (const l of EN_LETTERS) assert.ok(EN_WORDS.some((w) => w.text.includes(l.id)), l.id);
   assert.ok(EN_WORDS.filter((w) => w.syl.length >= 4).length >= 4, 'long words for the top bakery level');
+});
+
+test('more English words (owner, 14 Dec 2026): three hundred more for every level of the Word Bakery and the Missing Letter', () => {
+  const texts = new Set([...MORE_EN_WORD_ROWS, ...EXTRA_EN_WORD_ROWS].map((r) => r[0].replace(/\|/g, '')));
+  const ws = EN_WORDS.filter((w) => texts.has(w.text));
+  for (const k of [1, 2, 3, 4]) assert.equal(ws.filter((w) => w.syl.length === k).length, 300, `${k} syllables`);
+  const single = ws.filter((w) => !w.text.includes(' '));
+  [[3, 4], [3, 5], [4, 6], [4, 7], [5, 12]].forEach(([lo, hi], i) =>
+    assert.ok(single.filter((w) => w.text.length >= lo && w.text.length <= hi).length >= 300, `Missing Letter L${i + 1}`));
+  [[2, 2], [2, 2], [2, 3], [2, 3], [3, 3], [3, 3], [3, 4], [4, 4]].forEach(([lo, hi], i) =>
+    assert.ok(ws.filter((w) => w.syl.length >= lo && w.syl.length <= hi).length >= 300, `Word Bakery L${i + 1}`));
 });
 
 test('english: stories at every level, with enough questions, three answers with their own pictures, and puzzle sentences in order', () => {
@@ -109,7 +122,7 @@ function checkItem(it: Item, game: GameId): void {
     case 'letterTrace': assert.ok(it.trace!.strokes.length >= 1 && it.trace!.points.every((p) => p.length >= 8), it.id); break;
     case 'wordBakery': {
       const w = it.enWord!;
-      assert.equal(it.sequence!.map((id) => it.options.find((o) => o.id === id)!.text).join(''), w.text);
+      assert.equal(it.sequence!.map((id) => it.options.find((o) => o.id === id)!.text).join(''), w.text.replace(/ /g, ''));
       for (const o of it.options) if (o.id.startsWith('x')) assert.ok(!w.syl.includes(o.text!), `${it.id}: extra ${o.text}`);
       break;
     }

@@ -4,6 +4,8 @@
    Emoji must be Unicode ≤ 13 so older tablets render them. Ids are stable forever (progress refers to them). */
 import { analyzeWord, nfc, type Analysis } from '../hebrew.ts';
 import { LONG_ROWS, MORE_ROWS } from './words2.ts';
+import { WORDS3_ROWS } from './words3.ts';
+import { LONG4_ROWS } from './words4.ts';
 
 export interface Word extends Analysis {
   id: string;
@@ -380,8 +382,8 @@ const toWord = ([id, text, syl, emoji, en, f]: Row): Word => {
   return { id, text: t, syl: syllables, emoji, en, say: f?.say, katan: f?.katan, level, review: 'checked', ...a };
 };
 
-export const WORDS: Word[] = [...ROWS, ...MORE_ROWS].map(toWord);
-/** Long words and names of several words (words2.ts) for the hard levels of the Syllable Hop and the Word Bakery. */
-export const LONG_WORDS: Word[] = LONG_ROWS.map(toWord);
+export const WORDS: Word[] = [...ROWS, ...MORE_ROWS, ...WORDS3_ROWS].map(toWord);
+/** Long words and names of several words (words2.ts, words4.ts) for the hard levels of the Syllable Hop and the Word Bakery. */
+export const LONG_WORDS: Word[] = [...LONG_ROWS, ...LONG4_ROWS].map(toWord);
 
 export const WORD: Record<string, Word> = Object.fromEntries(WORDS.map((w) => [w.id, w]));

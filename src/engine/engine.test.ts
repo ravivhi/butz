@@ -20,6 +20,10 @@ import { LEVEL_STORIES } from './content/levelstories.ts';
 import { SHORT_STORIES } from './content/shortstories.ts';
 import { EN_STORIES } from './en/stories.ts';
 import { EN_MORE_ROWS } from './en/morestories.ts';
+import { LONG_WORDS, WORD } from './content/words.ts';
+import type { MoreRow } from './content/words2.ts';
+import { WORDS3_ROWS } from './content/words3.ts';
+import { LONG4_ROWS } from './content/words4.ts';
 import { enGenerate } from './en/generators.ts';
 import { PACKS } from './pack.ts';
 import { nfc } from './hebrew.ts';
@@ -524,10 +528,10 @@ test('four more hard stories (owner, 9 Dec 2026): level 7, so that each hard lev
   assert.ok(MORE_HARD_STORIES.every((s) => !ids.has(s.id)), 'new ids');
 });
 
-test('eighty more stories (owner, 9 Dec 2026): ten more at each level, in Hebrew and in English', () => {
+test('a hundred and sixty more stories (owner, 9 Dec 2026, two batches): twenty more at each level, in Hebrew and in English', () => {
   for (const L of STORY_LEVELS) {
-    assert.equal(LEVEL_STORIES.filter((s) => s.level === L).length, 10, `Hebrew: ten at level ${L}`);
-    assert.equal(EN_MORE_ROWS.filter((r) => r[2] === L).length, 10, `English: ten at level ${L}`);
+    assert.equal(LEVEL_STORIES.filter((s) => s.level === L).length, 20, `Hebrew: twenty at level ${L}`);
+    assert.equal(EN_MORE_ROWS.filter((r) => r[2] === L).length, 20, `English: twenty at level ${L}`);
   }
   checkHandWritten(LEVEL_STORIES);
   assert.ok(LEVEL_STORIES.every((s) => storySentences(s).every((t) => !t.startsWith('*'))));
@@ -535,10 +539,22 @@ test('eighty more stories (owner, 9 Dec 2026): ten more at each level, in Hebrew
   assert.ok(LEVEL_STORIES.every((s) => !ids.has(s.id)), 'new ids');
 });
 
-test('hard stories (owner, 9 Dec 2026): at levels 7-8 both story games, in both languages, choose from thirty hand-written stories at each level, none again until all are won, and their answers have no pictures', () => {
+test('thirty more words for every level of the Word Bakery and The Missing Letter (owner, 9 Dec 2026)', () => {
+  const parts = (rows: MoreRow[]) => rows.map((r) => r[2].split('|').length);
+  const single = parts(WORDS3_ROWS), long = parts(LONG4_ROWS);
+  for (const k of [2, 3, 4]) assert.equal(single.filter((n) => n === k).length, 30, `${k} syllables`);
+  assert.equal(long.filter((n) => n === 5).length, 30, 'five parts');
+  assert.equal(long.filter((n) => n === 6 || n === 7).length, 30, 'six or seven parts');
+  // The Missing Letter skips words that end in a patah genuva
+  assert.ok(WORDS3_ROWS.every((r) => WORD[r[0]] && !WORD[r[0]].units.includes('X.genuva')));
+  const longIds = new Set(LONG_WORDS.map((w) => w.id));
+  assert.ok(LONG4_ROWS.every((r) => longIds.has(r[0])));
+});
+
+test('hard stories (owner, 9 Dec 2026): at levels 7-8 both story games, in both languages, choose from forty hand-written stories at each level, none again until all are won, and their answers have no pictures', () => {
   for (const [lang, all, gen] of [['he', STORIES, generate], ['en', EN_STORIES, (spec: ActivitySpec, ctx: GenCtx) => enGenerate(spec, ctx, 1)]] as const) {
     const hard = all.filter((s) => s.level >= 7);
-    for (const L of [7, 8]) assert.equal(all.filter((s) => s.level === L).length, 30, `${lang}: thirty at level ${L}`);
+    for (const L of [7, 8]) assert.equal(all.filter((s) => s.level === L).length, 40, `${lang}: forty at level ${L}`);
     assert.deepEqual([...PACKS[lang].storyIds(7)].sort(), hard.map((s) => s.id).sort(), `${lang}: one round for levels 7-8`);
     assert.deepEqual(PACKS[lang].storyIds(8), PACKS[lang].storyIds(7));
     const l = learnerWith(DEFAULT_SPINE);

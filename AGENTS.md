@@ -51,8 +51,9 @@ EAS Build / `eas.json` are not used.
    write the SHA-1 of `twa-manifest.json` into `manifest-checksum.txt` (no newline).
 4. Listing: `store/play-icon-512.png`, `store/feature-graphic-1024x500.png`, `store/screenshots/` (phone 1080×1920,
    tablet 2048×1536; regenerate with `scripts/shots.mjs`).
-   Audience 5-8 → *Designed for Families*: privacy policy URL required (the app collects nothing, works offline,
-   no ads, no purchases); Data safety form = no data collected or shared.
+   Audience 5-8 → *Designed for Families*: privacy policy URL required (works offline, no ads, no purchases; the app
+   collects nothing unless a parent joins the top scores table); Data safety form: since the top scores table (22 Dec
+   2026) it must declare the table name, the points and the device's anonymous id, optional, sent only after a parent joins.
 
 ### Expo changes fast
 
@@ -78,11 +79,12 @@ src/engine/             PURE TypeScript, no React/RN — all teaching logic, uni
   placement.ts          playful starting check (state machine)
   strokes.ts            letter stroke paths for the Writing Workshop + checkpoint sampler
   spoken.ts             allSpokenTexts(): every line the app can say (input of scripts/make-audio.ts)
+  scores.ts             the top scores table's wire format (Firestore REST bodies, reading the top 10, the child's own row)
   economy.ts report.ts  stars/envelope + notebook prices (from 5 ⭐); report model (unused since the grown-ups area was removed)
   pets.ts               points (`addPoint`; how many: `gameReward` in economy.ts), eggs opened by the high score (`EGG_POINTS`), paying on the tap (`pay`), growth (`GROW`)
   validate.ts           content invariants + nikud lint + emoji ≤ Unicode 13 (used by tests and npm run validate)
 src/state/store.ts      profiles (local AsyncStorage key 'butz:v1', gender per child), settings (fixed to DEFAULT_SETTINGS: no grown-ups area), navigation
-src/services/           speech.ts (clips first, else TTS: the browser's engine directly on the web, expo-speech on native), clips.ts (+ generated clips.generated.ts), sfx.ts + webSound.ts (Web Audio on the web), backButton.ts
+src/services/           speech.ts (clips first, else TTS: the browser's engine directly on the web, expo-speech on native), clips.ts (+ generated clips.generated.ts), sfx.ts + webSound.ts (Web Audio on the web), backButton.ts, scores.ts (the top scores table: Firebase over fetch, only after a parent joined)
 src/ui/                 theme.ts, kit.tsx (Big, Tile, TopBar, HelpButton 👂, ListenButton 🔊, Pop…), Butz.tsx, LiveSticker.tsx,
                         PetStage.tsx (a pet alive: idle, taps, food, toy and growing motions; eggs that crack), petArt.ts
 src/games/              GameHost.tsx (silent by default, help levels, visual feedback, stars) + mechanics.tsx
@@ -112,7 +114,8 @@ tests/e2e/app.spec.ts   Playwright flows; scripts/serve.mjs serves dist/
    `settings.autoSpeak` (always off now that there is no grown-ups area). The e2e suite checks that a whole session says nothing.
 9. **R-N7** Anything said *to* the child is gendered: add `[boy, girl]` to `phrases.ts` (or `mission` in `curriculum.ts`).
 10. Engine files import each other **with `.ts` extensions** (Node runs them natively); UI files import the engine without.
-11. Child screens: tap-only (no drag, except the Writing Workshop board); no timers, lives, leaderboards or lost rewards.
+11. Child screens: tap-only (no drag, except the Writing Workshop board); no timers, lives or lost rewards; no leaderboard but the top scores
+    table a parent joins (Status).
     The pets are reachable at once (the first egg is open from the start). Every game is open from the map (`openPlaySpec`).
 12. Emoji must exist in Unicode 13 (older tablets); `npm run validate` rejects newer ones.
 
@@ -187,6 +190,7 @@ tests/e2e/app.spec.ts   Playwright flows; scripts/serve.mjs serves dist/
 | Butz has a woman's voice (owner, 2 Dec 2026) | device TTS picks a female Hebrew voice first (Hila on Edge/Windows, Carmit on Apple; by name, `speech.ts`), a male one only if there is no other; clips default to `he-IL-HilaNeural` |
 | v1 games: soundTwins, firstSoundMarket, nikudSorter, missingSound, shvaSubmarine, ahvyDetectives, longWordMaze, storyRehearsal, whatNext, drawWhatYouRead; parent voice recording | not started |
 | Teacher spot-check of the stories | recommended before a public release |
+| Top scores table (owner, 22 Dec 2026; like the English Quiz's, in a collection of its own; both languages) | off until a parent joins it in the parents area (`board-toggle`, with the name shown in the table, `board-name`: a nickname is fine; `Profile.board`); until then nothing is sent and no sign-in is made. Joined: the device signs in anonymously to Firebase project ravivh-apps (REST over `fetch`, no SDK; the sign-in is kept in AsyncStorage `butz:cloud`, apart from `butz:v1`) and keeps one document `butzPlayers/<sign-in id>` = `{ name, avatar, points, at }`, written a few seconds after the name or the points 🏆 change (`src/services/scores.ts`; format in `src/engine/scores.ts`; rules block to paste into Firestore → Rules: `docs/firestore-butz.rules`). The points on Home then open the table (`nav-scores` → `scores`): the ten highest and the child's own row, marked (after the ten when not among them); offline it shows "no internet" and 🔄. Leaving deletes the document (tried again later when offline). **Never write to, sign in to or query the real Firebase project from tests or by hand without asking**: the e2e test answers Firebase's addresses itself. E2E: `top scores: nothing is sent until a parent joins…` | done; the rules block must be pasted in the Firebase console by the owner |
 | Privacy policy page (needed by Google Play for a kids app) | done: https://ravivh.com/butz/privacy.html |
 
 ## Gotchas

@@ -97,7 +97,12 @@ export function Home() {
         </View>
         <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(10) }}>
           {/* the high score: a point for every game won without a mistake */}
-          <PointsPill n={p.pets.points} />
+          {p.board?.on ? (
+            // the parent joined the top scores table: the points open it
+            <Pressable testID="nav-scores" accessibilityRole="button" accessibilityLabel={g(P.SAY.scores, p.gender)} onPress={() => go({ name: 'scores' })}>
+              <PointsPill n={p.pets.points} />
+            </Pressable>
+          ) : <PointsPill n={p.pets.points} />}
           <CoinPill n={p.wallet.stars} />
           {showGold ? <CoinPill n={p.wallet.gold ?? 0} kind="gold" /> : null}
           {/* top-left: the parents area, behind a multiplication question */}

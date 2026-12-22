@@ -66,6 +66,9 @@ export const EN_SAY: typeof SAY = {
   moreStars: 'You need # more coins. Let us play!',
   notebooks: 'My notebooks',
   map: 'Map',
+  scores: 'Top scores',
+  scoresHelp: 'These are the children with the most points. A game with no mistakes gives a point!',
+  scoresOffline: 'No internet',
 };
 
 /** The pets' names, favourite foods and toys in English (the same order as PETS). */

@@ -1,4 +1,5 @@
-/* App state: child profiles on this device, settings, navigation. Local only (SPEC R-PR). Tiny external store. */
+/* App state: child profiles on this device, settings, navigation. Local only (SPEC R-PR), but for the top scores table
+   a parent may join (`Profile.board`, sent by src/services/scores.ts). Tiny external store. */
 import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,6 +11,7 @@ import type { Gender } from '../engine/phrases';
 import { DEFAULT_SPINE } from '../engine/curriculum';
 import { knownUnits } from '../engine/gating';
 import { langOf, type Lang } from '../engine/pack';
+import { boardName, type Board } from '../engine/scores';
 import { setSfxEnabled } from '../services/sfx';
 import { setSpeechRate } from '../services/speech';
 
@@ -50,6 +52,9 @@ export interface Profile {
   learnerEn?: Learner;
   /** Games a parent locked: not in the games list. */
   locked?: string[];
+  /** The top scores table: set once a parent joined it in the parents area (`on`), with the name shown there. Without it
+      nothing about the child leaves the device. */
+  board?: Board;
 }
 
 export type Route =
@@ -64,6 +69,7 @@ export type Route =
   | { name: 'parent' }
   | { name: 'preview'; game: string }
   | { name: 'pets' }
+  | { name: 'scores' }
   | { name: 'pet'; id: string };
 
 interface State { profiles: Profile[]; currentId: string | null; hydrated: boolean; stack: Route[] }
@@ -149,6 +155,13 @@ export const isLocked = (p: Profile, game: string): boolean => !!p.locked?.inclu
 /** The parents area: the language the child plays in. */
 export function setLanguage(lang: Lang): void {
   updateProfile((p) => { p.lang = lang; });
+}
+/** The parents area: join or leave the top scores table, or change the name shown in it. */
+export function setBoard(change: Partial<Board>): void {
+  updateProfile((p) => {
+    const b = { on: false, name: p.name, ...p.board, ...change };
+    p.board = { on: b.on, name: boardName(b.name) };
+  });
 }
 /** The parents area: lock or unlock a game. */
 export function toggleLock(game: string): void {

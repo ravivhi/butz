@@ -25,6 +25,8 @@ import { NotebookView, Notebooks } from './src/screens/Stickers';
 import { Gate, ParentArea, Preview } from './src/screens/Parent';
 import { PetScreen, PetsScreen } from './src/screens/Pets';
 import { initPlayTime } from './src/services/playTime';
+import { initScores } from './src/services/scores';
+import { ScoresScreen } from './src/screens/Scores';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -46,6 +48,7 @@ function Router() {
     case 'parent': return <ParentArea />;
     case 'preview': return <Preview key={r.game} game={r.game} />;
     case 'pets': return <PetsScreen />;
+    case 'scores': return <ScoresScreen />;
     case 'pet': return <PetScreen key={r.id} id={r.id} />;
   }
 }
@@ -59,7 +62,7 @@ export default function App() {
   useEffect(() => {
     initAudio();
     initSpeech();
-    hydrate().then(() => { initBackButton(); initPlayTime(); setReady(true); });
+    hydrate().then(() => { initBackButton(); initPlayTime(); initScores(); setReady(true); });
     if (Platform.OS === 'web') (globalThis as any).__butz = { getState, go };
   }, []);
   const loaded = ready && (fonts || !!fontError);

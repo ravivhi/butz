@@ -105,6 +105,10 @@ export const SAY = {
   moreStars: ['צָרִיךְ עוֹד # מַטְבְּעוֹת. בּוֹא נְשַׂחֵק!', 'צָרִיךְ עוֹד # מַטְבְּעוֹת. בּוֹאִי נְשַׂחֵק!'] as G2,
   notebooks: 'הַמַּחְבָּרוֹת שֶׁלִּי' as G2,
   map: 'מַפָּה' as G2,
+  // the top scores table (owner, 22 Dec 2026): its title, what 👂 says there, and the line shown without a network
+  scores: 'טַבְלַת הַשִּׂיאִים' as G2,
+  scoresHelp: 'אֵלֶּה הַיְּלָדִים עִם הֲכִי הַרְבֵּה נְקֻדּוֹת. מִשְׂחָק בְּלִי טָעוּת נוֹתֵן נְקֻדָּה!' as G2,
+  scoresOffline: 'אֵין אִינְטֶרְנֶט' as G2,
 };
 
 export const needMore = (n: number, gender: Gender | undefined): string =>

@@ -34,6 +34,9 @@ const HE = {
   previewNote: '👀 דוגמה ברמה הנוכחית. אפשר לנסות; שום דבר לא נשמר.', noExample: 'אין דוגמה כרגע', anotherExample: 'דוגמה נוספת',
   language: 'שפת המשחק', languageNote: 'מטבעות הכסף והזהב, הנקודות וחיות המחמד משותפים לשתי השפות. ההתקדמות נשמרת לכל שפה בנפרד.',
   lock: 'נעילה', locked: '🔒 נעול', open: '🔓 פתוח', lockNote: 'משחק נעול לא מופיע ברשימת המשחקים. משחק אחד לפחות נשאר פתוח.',
+  board: 'טבלת השיאים', boardName: 'השם בטבלה (אפשר כינוי)', boardJoin: 'הצטרפות', boardLeave: 'יציאה מהטבלה', boardOn: '✓ בטבלה',
+  boardNote: 'כל עוד לא הצטרפתם, שום דבר לא נשלח מהמכשיר. אחרי ההצטרפות השם שכאן, הדמות והנקודות 🏆 נשמרים בשרת (Google Firebase) ומוצגים לילדים אחרים שבטבלה. '
+    + 'לחיצה על הנקודות 🏆 במסך הבית פותחת את עשרת הראשונים. יציאה מהטבלה מוחקת את השורה מהשרת.',
 };
 for (const [k, v] of Object.entries(HE)) if (typeof v === 'string') (HE as Record<string, unknown>)[k] = v.normalize('NFC');
 HE.script = { print: HE.script.print.normalize('NFC'), cursive: HE.script.cursive.normalize('NFC'), upper: HE.script.upper, lower: HE.script.lower };
@@ -64,6 +67,9 @@ const EN: typeof HE = {
   previewNote: '👀 An example at the current level. You can try it; nothing is saved.', noExample: 'No example right now', anotherExample: 'Another example',
   language: 'Game language', languageNote: 'Silver and gold coins, points and pets are shared by both languages. Progress is kept for each language.',
   lock: 'Lock', locked: '🔒 Locked', open: '🔓 Open', lockNote: 'A locked game is not in the games list. At least one game stays open.',
+  board: 'Top scores table', boardName: 'Name in the table (a nickname is fine)', boardJoin: 'Join', boardLeave: 'Leave the table', boardOn: '✓ In the table',
+  boardNote: 'Until you join, nothing leaves this device. After joining, the name here, the friend picture and the points 🏆 are kept on a server (Google Firebase) and shown to the other children in the table. '
+    + 'A tap on the points 🏆 on the home screen opens the top ten. Leaving the table deletes the row from the server.',
 };
 
 export let LANG: Lang = 'he';

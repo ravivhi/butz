@@ -1115,3 +1115,79 @@ test('story games: left three times in a row (✕, the back button, the app clos
   expect(after.won).toEqual(id.startsWith('g:') ? [] : [id]);
   expect(errors).toEqual([]);
 });
+
+/* ------------------------------------------------------------------ the top scores table (owner, 22 Dec 2026) */
+
+test('top scores: nothing is sent until a parent joins the table; then the name and points are sent, the points on Home open the top ten with the child\'s own row, and leaving removes the row', async ({ page }) => {
+  const errors = trackErrors(page);
+  // Firebase is answered here: the real project is never reached
+  const calls: { method: string; url: string; body: any; auth: string }[] = [];
+  let mine: any = null;
+  let down = false;
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  const row = (id: string, name: string, points: number) => ({ document: { name: `projects/ravivh-apps/databases/(default)/documents/butzPlayers/${id}`, fields: { name: { stringValue: name }, avatar: { stringValue: '🦊' }, points: { integerValue: String(points) } } } });
+  await page.route(/identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|firestore\.googleapis\.com/, async (route) => {
+    const req = route.request();
+    const json = (body: unknown) => route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (down) return route.abort();
+    let body: any = null;
+    try { body = req.postDataJSON(); } catch { body = req.postData(); }
+    calls.push({ method: req.method(), url: req.url(), body, auth: req.headers().authorization ?? '' });
+    if (req.url().includes('accounts:signUp')) return json({ idToken: 'tok', refreshToken: 'ref', expiresIn: '3600', localId: 'me1' });
+    if (req.url().includes(':runQuery')) return json([row('a', 'דן', 50), ...(mine ? [{ document: { name: 'projects/ravivh-apps/databases/(default)/documents/butzPlayers/me1', fields: mine } }] : []), row('b', 'Gal', 3)]);
+    if (req.method() === 'PATCH') { mine = body.fields; return json({}); }
+    if (req.method() === 'DELETE') { mine = null; return json({}); }
+    return json({});
+  });
+  await seeded(page);
+  // not joined: the points are not a button, and nothing leaves the device
+  await expect(page.getByTestId('points')).toBeVisible();
+  await expect(page.getByTestId('nav-scores')).toHaveCount(0);
+  await page.waitForTimeout(3000);
+  expect(calls).toEqual([]);
+  // the parent joins, with a name for the table
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  await expect(page.getByTestId('board-name')).toHaveValue('Noa');
+  await expect(page.getByTestId('board-on')).toHaveCount(0);
+  await page.getByTestId('board-name').fill('נועה');
+  await tap(page, 'board-toggle');
+  await expect(page.getByTestId('board-on')).toBeVisible();
+  await expect.poll(() => calls.filter((c) => c.method === 'PATCH').length, { timeout: 10_000 }).toBe(1);
+  expect(calls[0].url).toContain('accounts:signUp');
+  const sent = calls.find((c) => c.method === 'PATCH')!;
+  expect(sent.url).toContain('/documents/butzPlayers/me1');
+  expect(sent.auth).toBe('Bearer tok');
+  expect(Object.keys(sent.body.fields).sort()).toEqual(['at', 'avatar', 'name', 'points']);
+  expect(sent.body.fields).toMatchObject({ name: { stringValue: 'נועה' }, avatar: { stringValue: '🐼' }, points: { integerValue: '12' } });
+  // Home: the points open the table: the ten highest, the child's own row marked; nothing is said until 👂
+  await page.evaluate(() => (window as any).__butz.go({ name: 'home' }));
+  await tap(page, 'nav-scores');
+  await expect(page.getByTestId('scores')).toBeVisible();
+  await expect(page.getByTestId('score-mine')).toHaveAttribute('aria-label', '2 נועה 12');
+  await expect(page.getByTestId('score-row')).toHaveCount(2);
+  await expect(page.getByTestId('score-row').first()).toHaveAttribute('aria-label', '1 דן 50');
+  expect(await spoken(page)).toEqual([]);
+  await tap(page, 'help');
+  await expect.poll(async () => (await spoken(page)).length).toBe(1);
+  // no network: only "no internet" and 🔄, which loads the table again
+  await tap(page, 'close');
+  await expect(page.getByTestId('home')).toBeVisible();
+  down = true;
+  await tap(page, 'nav-scores');
+  await expect(page.getByTestId('scores-offline')).toBeVisible();
+  await expect(page.getByTestId('score-mine')).toHaveCount(0);
+  down = false;
+  await tap(page, 'scores-retry');
+  await expect(page.getByTestId('score-mine')).toBeVisible();
+  // the parent leaves the table: the row is removed, and the points are no button again
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  await tap(page, 'board-toggle');
+  await expect(page.getByTestId('board-on')).toHaveCount(0);
+  await expect.poll(() => calls.filter((c) => c.method === 'DELETE').length, { timeout: 10_000 }).toBe(1);
+  expect(calls.find((c) => c.method === 'DELETE')!.url).toContain('/documents/butzPlayers/me1');
+  await page.evaluate(() => (window as any).__butz.go({ name: 'home' }));
+  await expect(page.getByTestId('home')).toBeVisible();
+  await expect(page.getByTestId('nav-scores')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

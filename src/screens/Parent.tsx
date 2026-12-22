@@ -4,16 +4,17 @@
    Owner, 3 Dec 2026: the language the child plays in (Hebrew or English) at the top, and a lock on every game (a locked
    game is not in the games list; one stays open). Grown-up text is plain (no nikud), in the child's language. */
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { GameId } from '../engine/curriculum';
 import type { Item } from '../engine/generators';
 import { parentSummary, type GameStatus } from '../engine/report';
 import { gameLevel, maxLevel } from '../engine/learner';
 import { makeRng } from '../engine/rng';
 import { LANGS, PACKS, type Lang } from '../engine/pack';
-import { back, go, home, isLocked, knownFor, learnerOf, replace, setLanguage, toggleLock, useProfile, type Profile } from '../state/store';
+import { back, go, home, isLocked, knownFor, learnerOf, replace, setBoard, setLanguage, toggleLock, useProfile, type Profile } from '../state/store';
+import { NAME_MAX } from '../engine/scores';
 import { Big, Card, CoinAmount, Screen, TopBar, Txt } from '../ui/kit';
-import { ROW, useLayout, usePalette } from '../ui/theme';
+import { DIR, FONT, ROW, START, useLayout, usePalette } from '../ui/theme';
 import { LANG, P, T } from '../ui/i18n';
 import { speechDebug, stopSpeech, testSpeech } from '../services/speech';
 import { flatten } from '../games/GameHost';
@@ -120,6 +121,31 @@ function VoiceCheck({ onShow }: { onShow: () => void }) {
       {line(T.voiceLabels.voices, `${info.voices}; ${info.mine.join(', ') || '-'}`)}
       {line(T.voiceLabels.chosen, info.chosen || '-')}
       {log && log.length ? line(T.voiceLabels.log, log.join(' → ')) : null}
+    </Card>
+  );
+}
+
+/** The top scores table (owner, 22 Dec 2026): off until a parent joins here; the name shown there may be a nickname. */
+function BoardCard() {
+  const p = useProfile()!;
+  const pal = usePalette();
+  const { s, t } = useLayout();
+  const on = !!p.board?.on;
+  const [name, setName] = useState(p.board?.name ?? p.name);
+  const type = (x: string) => { setName(x); if (on) setBoard({ name: x }); };
+  return (
+    <Card style={{ gap: s(8) }}>
+      <View style={{ flexDirection: ROW, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: s(8) }}>
+        <Txt size={18} font="uiHeavy" center={false}>{`🏆 ${T.board}`}</Txt>
+        <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(8) }}>
+          {on ? <View testID="board-on"><Txt size={16} font="uiHeavy" color={pal.good}>{T.boardOn}</Txt></View> : null}
+          <Big label={on ? T.boardLeave : T.boardJoin} size="s" color={on ? pal.soft : pal.green} onPress={() => setBoard(on ? { on: false } : { on: true, name })} testID="board-toggle" />
+        </View>
+      </View>
+      <Txt size={15} font="uiMed" center={false}>{T.boardName}</Txt>
+      <TextInput testID="board-name" value={name} onChangeText={type} maxLength={NAME_MAX} accessibilityLabel={T.boardName}
+        style={{ fontFamily: FONT.ui, fontSize: t(20), borderWidth: s(2), borderColor: pal.line, borderRadius: s(14), padding: s(8), textAlign: START, writingDirection: DIR, color: pal.ink, backgroundColor: '#FFFFFF' }} />
+      <Txt size={14} font="uiMed" color={pal.soft} center={false}>{T.boardNote}</Txt>
     </Card>
   );
 }
@@ -243,6 +269,7 @@ export function ParentArea() {
           })}
           <Txt size={14} font="uiMed" color={pal.soft}>{T.lockNote}</Txt>
           <Txt size={14} font="uiMed" color={pal.soft}>{T.legend}</Txt>
+          <BoardCard />
           <VoiceCheck onShow={showEnd} />
         </View>
       </ScrollView>

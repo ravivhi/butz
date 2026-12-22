@@ -2,13 +2,14 @@
    when a new egg opens. First-run setup starts with the child's gender (R-PA2). */
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { createProfile, go, switchProfile, useProfile, useStore } from '../state/store';
+import { boardOf, createProfile, go, switchProfile, useProfile, useStore } from '../state/store';
 import { Big, Card, CoinPill, Screen, Txt } from '../ui/kit';
 import { Butz } from '../ui/Butz';
 import { Sprite } from '../ui/PetStage';
 import { EggIcon, NewEggCard, PetBox, PointsPill } from './Pets';
 import { FONT, ROW, useLayout, usePalette } from '../ui/theme';
 import { RATE, onSpeechInfo, say, speechInfo } from '../services/speech';
+import { nameFree, onScoresInfo, scoresInfo } from '../services/scores';
 import { PETS } from '../engine/content/pets';
 import { eggWaiting as anEggWaits, petStatus, untoldEggs } from '../engine/pets';
 import { APP_NAME, BUTZ, g, type Gender, type Trick } from '../engine/phrases';
@@ -24,6 +25,19 @@ function NoVoiceBanner() {
   return (
     <Card color="#FFF3C4" style={{ marginHorizontal: s(14), marginTop: s(6) }}>
       <Txt size={15} font="uiMed" center={false}>{(info.engine ? T.noVoice : T.noEngine)(P.BUTZ)}</Txt>
+    </Card>
+  );
+}
+
+/** The child's name belongs to another player in the top scores table: a note for the parents (the child plays on as usual). */
+function NameTakenBanner() {
+  const { s } = useLayout();
+  const [info, setInfo] = useState(scoresInfo());
+  useEffect(() => onScoresInfo(() => setInfo(scoresInfo())), []);
+  if (!info.taken) return null;
+  return (
+    <Card color="#FFF3C4" style={{ marginHorizontal: s(14), marginTop: s(6) }}>
+      <View testID="name-taken"><Txt size={15} font="uiMed" center={false}>{T.nameTaken(info.taken)}</Txt></View>
     </Card>
   );
 }
@@ -97,8 +111,8 @@ export function Home() {
         </View>
         <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(10) }}>
           {/* the high score: a point for every game won without a mistake */}
-          {p.board?.on ? (
-            // the parent joined the top scores table: the points open it
+          {boardOf(p).on ? (
+            // in the top scores table (until a parent leaves it): the points open it
             <Pressable testID="nav-scores" accessibilityRole="button" accessibilityLabel={g(P.SAY.scores, p.gender)} onPress={() => go({ name: 'scores' })}>
               <PointsPill n={p.pets.points} />
             </Pressable>
@@ -113,6 +127,7 @@ export function Home() {
         </View>
       </View>
       <NoVoiceBanner />
+      <NameTakenBanner />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, flexDirection: landscape ? ROW : 'column', alignItems: 'center', justifyContent: 'space-evenly', gap: s(12), padding: s(12) }}>
         <View style={{ alignItems: 'center', gap: s(14) }}>
           {hasPets ? (
@@ -147,6 +162,19 @@ export function Setup() {
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState(AVATARS[0]);
   const profiles = useStore((st) => st.profiles);
+  // a name is one player's in the top scores table: asked before starting (3 s at most; offline, the game just starts)
+  const [nameState, setNameState] = useState<'' | 'asking' | 'taken'>('');
+  const start = async () => {
+    if (!gender || nameState === 'asking') return;
+    if (name.trim()) {
+      setNameState('asking');
+      const free = await Promise.race([nameFree(name), new Promise<'offline'>((r) => setTimeout(() => r('offline'), 3000))]);
+      if (free === 'taken') { setNameState('taken'); return; }
+    }
+    setNameState('');
+    createProfile(name, avatar, gender);
+    go({ name: 'placement' });
+  };
   const cancel = profiles.length ? <Big label="ביטול" size="s" color={pal.soft} onPress={() => switchProfile(profiles[0].id)} testID="cancel-setup" /> : null;
 
   if (!gender) {
@@ -156,7 +184,7 @@ export function Setup() {
           <Butz size={s(120)} />
           <Txt size={28} font="uiHeavy">{`ברוכים הבאים ל${APP_NAME}`}</Txt>
           <Txt size={16} font="uiMed" color={pal.soft}>
-            {`מסע קריאה בעברית מנוקדת, מהצלילים ועד סיפורים. הילד/ה משחקים לבד: ${BUTZ} מסביר כשלוחצים על 👂 ומתאים את התרגול. כל המידע נשמר רק במכשיר הזה.`}
+            {`מסע קריאה בעברית מנוקדת, מהצלילים ועד סיפורים. הילד/ה משחקים לבד: ${BUTZ} מסביר כשלוחצים על 👂 ומתאים את התרגול. ההתקדמות נשמרת רק במכשיר הזה; השם והנקודות מופיעים בטבלת השיאים (אפשר לצאת ממנה בבקרת הורים).`}
           </Txt>
           <Txt size={24} font="uiHeavy">מי ישחק?</Txt>
           <View style={{ flexDirection: ROW, gap: s(18), flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -185,8 +213,9 @@ export function Setup() {
         </View>
         <Card style={{ width: '100%', maxWidth: s(520), gap: s(12) }}>
           <Txt size={18} font="ui" center={false}>{gender === 'girl' ? 'השם שלה (לא חובה)' : 'השם שלו (לא חובה)'}</Txt>
-          <TextInput testID="name" value={name} onChangeText={setName} maxLength={24}
+          <TextInput testID="name" value={name} onChangeText={(x) => { setName(x); setNameState(''); }} maxLength={24}
             style={{ fontFamily: FONT.ui, fontSize: t(22), borderWidth: s(2), borderColor: pal.line, borderRadius: s(14), padding: s(10), textAlign: 'right', writingDirection: 'rtl', color: pal.ink, backgroundColor: '#FFFFFF' }} />
+          {nameState === 'taken' ? <View testID="setup-name-taken"><Txt size={16} font="uiHeavy" color={pal.bad} center={false}>{T.setupTaken}</Txt></View> : null}
           <Txt size={18} font="ui" center={false}>בחרו חבר/ה</Txt>
           <View style={{ flexDirection: ROW, flexWrap: 'wrap', gap: s(8), justifyContent: 'center' }}>
             {AVATARS.map((a) => (
@@ -197,13 +226,13 @@ export function Setup() {
             ))}
           </View>
         </Card>
-        <Big label="מתחילים!" emoji="🚀" color={pal.green} onPress={() => { createProfile(name, avatar, gender); go({ name: 'placement' }); }} testID="start" />
+        <Big label="מתחילים!" emoji="🚀" color={pal.green} onPress={start} testID="start" />
         <View style={{ flexDirection: ROW, gap: s(12) }}>
           <Big label="חזרה" emoji="↩️" size="s" color={pal.blue} onPress={() => setGender(null)} testID="setup-back" />
           {cancel}
         </View>
         <Txt size={13} font="uiMed" color={pal.soft}>
-          {'אין פרסומות, אין רכישות ואין איסוף מידע. ההתקדמות היא תצפית למידה ולא אבחון.'}
+          {'אין פרסומות ואין רכישות. השם, הדמות והנקודות מופיעים בטבלת השיאים שרואים ילדים אחרים: אפשר לכתוב כינוי, ולצאת מהטבלה בבקרת הורים. ההתקדמות היא תצפית למידה ולא אבחון.'}
         </Txt>
       </ScrollView>
     </Screen>

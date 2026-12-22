@@ -61,7 +61,7 @@ fun adventure with a sticker collection. Underneath, it behaves like a structure
 | R-P3 | **A profile, not a level** | The child has a per-skill profile (letters, nikud, blending, comprehension…), never one "reading level". |
 | R-P4 | **Curriculum is separate from games** | A skill is practised by several games; a game serves several skills. Changing a game never changes the teaching sequence. |
 | R-P5 | **Usable alone by a pre-reader** | Every screen can speak its instruction when the child taps 👂 (never automatically, R-G5); navigation is pictures + one big button; no written instruction is required. |
-| R-P6 | **Fun without pressure** | Adventure map, mascot, sticker notebooks. No timers, streak pressure, lives, or losing rewards. No leaderboard unless a parent joins the top scores table (§11.4; owner, 22 Dec 2026). |
+| R-P6 | **Fun without pressure** | Adventure map, mascot, sticker notebooks. No timers, streak pressure, lives, or losing rewards. No leaderboard but the top scores table, which a parent can leave (§11.4; owner, 22 Dec 2026). |
 | R-P7 | **Errors teach** | A wrong answer produces a hint or a demonstration, never a red failure screen. |
 | R-P8 | **Measure learning, not screen time** | Success = independent accuracy on *new* items, transfer, retention, comprehension. Not minutes or games played. |
 | R-P9 | **Not a diagnosis** | The app shows where a child struggles; it never claims to diagnose dyslexia or any disability. |
@@ -627,7 +627,7 @@ notebook gets a golden trophy sticker and the next envelope fills another owned 
 ### 10.3 The shop (R-R4)
 
 The surprise envelope and the notebooks for the child's gender (prices from §10.1, shown on each item) — that is all.
-No real money, no ads, no pay-to-win, no leaderboard (but the top scores table a parent may join, §11.4), no streak pressure, no loss of rewards for breaks or mistakes. Too
+No real money, no ads, no pay-to-win, no leaderboard (but the top scores table, which a parent can leave, §11.4), no streak pressure, no loss of rewards for breaks or mistakes. Too
 few stars → a soft "boing" and the ⭐ counter (spoken "צָרִיךְ עוֹד 3 כּוֹכָבִים…" only with read-aloud on). A locked notebook in
 "My notebooks" leads to the shop.
 
@@ -686,13 +686,15 @@ All data stays on the device (AsyncStorage). No account, network calls, analytic
 microphone is unused in the MVP. A parent can delete a profile entirely. (The OS TTS engine may use cloud voices on some
 devices; the report screen says so.)
 
-**The top scores table (owner, 22 Dec 2026), the one exception, only when a parent joins it.** Off by default: nothing is
-sent and no sign-in is made. In the parents area (behind the gate) a parent writes the name for the table (a nickname
-is fine) and joins; then the device signs in anonymously to Firebase (project ravivh-apps) and keeps one document in the
-collection `butzPlayers` (this app's alone): `{ name, avatar, points, at }`, its id the anonymous sign-in id
-(`src/engine/scores.ts`, `src/services/scores.ts`, rules in `docs/firestore-butz.rules`). The points 🏆 on Home then open
-the table: the ten highest and the child's own row. Leaving the table deletes the document. No ranks are spoken or
-pushed at the child, and nothing is ever lost.
+**The top scores table (owner, 22 Dec 2026), the one exception; on by default, a parent can leave it.** From the child's
+first point the device signs in anonymously to Firebase (project ravivh-apps) and keeps one document in the collection
+`butzPlayers` (this app's alone): `{ name, uid, avatar, points, at }`. As in the English Quiz the document's id is the
+name itself (lower-cased), so a name is unique and belongs to the device that took it first (`src/engine/scores.ts`,
+`src/services/scores.ts`, rules in `docs/firestore-butz.rules`). The name is the one given at setup, where a name that
+another player has is refused; a child with no name has no row. In the parents area (behind the gate) a parent can
+change the name (a nickname is fine; a taken one is marked) or leave the table, which deletes the document. The points
+🏆 on Home open the table: the ten highest and the child's own row. No ranks are spoken or pushed at the child, and
+nothing is ever lost.
 
 ## 12. Architecture, data, testing, release
 

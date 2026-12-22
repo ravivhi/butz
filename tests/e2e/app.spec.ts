@@ -12,6 +12,11 @@ const FAKE_SPEECH = `(() => {
   window.SpeechSynthesisUtterance = function (t) { this.text = t || ''; };
 })();`;
 
+// The top scores table is on by default: no test may reach the real Firebase project. Every test starts with its
+// addresses cut off (the app then behaves as without a network); the top scores tests answer them themselves.
+const FIREBASE = /identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|firestore\.googleapis\.com/;
+test.beforeEach(async ({ page }) => { await page.route(FIREBASE, (route) => route.abort()); });
+
 function trackErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -1118,53 +1123,52 @@ test('story games: left three times in a row (✕, the back button, the app clos
 
 /* ------------------------------------------------------------------ the top scores table (owner, 22 Dec 2026) */
 
-test('top scores: nothing is sent until a parent joins the table; then the name and points are sent, the points on Home open the top ten with the child\'s own row, and leaving removes the row', async ({ page }) => {
-  const errors = trackErrors(page);
-  // Firebase is answered here: the real project is never reached
-  const calls: { method: string; url: string; body: any; auth: string }[] = [];
-  let mine: any = null;
-  let down = false;
+/** Firebase answered by the test (the real project is never reached): rows by their id (the name's key), this device
+    signed in as "me1"; a write to another player's row is refused, as the rules do. */
+async function fakeFirebase(page: Page, rows: Record<string, any> = {}) {
+  const fb = { calls: [] as { method: string; key: string; url: string; body: any; auth: string; status: number }[], rows, down: false };
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-  const row = (id: string, name: string, points: number) => ({ document: { name: `projects/ravivh-apps/databases/(default)/documents/butzPlayers/${id}`, fields: { name: { stringValue: name }, avatar: { stringValue: '🦊' }, points: { integerValue: String(points) } } } });
-  await page.route(/identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|firestore\.googleapis\.com/, async (route) => {
+  const path = 'projects/ravivh-apps/databases/(default)/documents/butzPlayers/';
+  await page.route(FIREBASE, async (route) => {
     const req = route.request();
-    const json = (body: unknown) => route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    const json = (body: unknown, status = 200) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    if (down) return route.abort();
+    if (fb.down) return route.abort();
     let body: any = null;
     try { body = req.postDataJSON(); } catch { body = req.postData(); }
-    calls.push({ method: req.method(), url: req.url(), body, auth: req.headers().authorization ?? '' });
+    const key = decodeURIComponent(req.url().split('/butzPlayers/')[1] ?? '');
+    const call = { method: req.method(), key, url: req.url(), body, auth: req.headers().authorization ?? '', status: 200 };
+    fb.calls.push(call);
     if (req.url().includes('accounts:signUp')) return json({ idToken: 'tok', refreshToken: 'ref', expiresIn: '3600', localId: 'me1' });
-    if (req.url().includes(':runQuery')) return json([row('a', 'דן', 50), ...(mine ? [{ document: { name: 'projects/ravivh-apps/databases/(default)/documents/butzPlayers/me1', fields: mine } }] : []), row('b', 'Gal', 3)]);
-    if (req.method() === 'PATCH') { mine = body.fields; return json({}); }
-    if (req.method() === 'DELETE') { mine = null; return json({}); }
+    if (req.url().includes(':runQuery')) return json(Object.entries(fb.rows).map(([k, fields]) => ({ document: { name: path + k, fields } })));
+    const owner = fb.rows[key]?.uid?.stringValue;
+    if (req.method() === 'GET') return fb.rows[key] ? json({ name: path + key, fields: fb.rows[key] }) : json({ error: { code: 404 } }, (call.status = 404));
+    if (owner && owner !== 'me1') return json({ error: { code: 403, status: 'PERMISSION_DENIED' } }, (call.status = 403));
+    if (req.method() === 'PATCH') { fb.rows[key] = body.fields; return json({}); }
+    if (req.method() === 'DELETE') { delete fb.rows[key]; return json({}); }
     return json({});
   });
+  return fb;
+}
+const scoreRow = (name: string, uid: string, points: number) => ({ name: { stringValue: name }, uid: { stringValue: uid }, avatar: { stringValue: '🦊' }, points: { integerValue: String(points) } });
+
+test('top scores: on by default; the row\'s id is the name, so a name is one player\'s (a taken name is refused and the parents are told); the points on Home open the top ten with the child\'s own row; a new name moves the row and leaving removes it', async ({ page }) => {
+  const errors = trackErrors(page);
+  const fb = await fakeFirebase(page, { 'דן': scoreRow('דן', 'other1', 50), gal: scoreRow('Gal', 'other2', 3) });
+  const wrote = (key: string, method = 'PATCH') => fb.calls.filter((c) => c.method === method && c.key === key);
   await seeded(page);
-  // not joined: the points are not a button, and nothing leaves the device
-  await expect(page.getByTestId('points')).toBeVisible();
-  await expect(page.getByTestId('nav-scores')).toHaveCount(0);
-  await page.waitForTimeout(3000);
-  expect(calls).toEqual([]);
-  // the parent joins, with a name for the table
-  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
-  await expect(page.getByTestId('board-name')).toHaveValue('Noa');
-  await expect(page.getByTestId('board-on')).toHaveCount(0);
-  await page.getByTestId('board-name').fill('נועה');
-  await tap(page, 'board-toggle');
-  await expect(page.getByTestId('board-on')).toBeVisible();
-  await expect.poll(() => calls.filter((c) => c.method === 'PATCH').length, { timeout: 10_000 }).toBe(1);
-  expect(calls[0].url).toContain('accounts:signUp');
-  const sent = calls.find((c) => c.method === 'PATCH')!;
-  expect(sent.url).toContain('/documents/butzPlayers/me1');
+  // a child with points is in the table at once, under the name given at setup (lower-cased as the row's id)
+  await expect(page.getByTestId('nav-scores')).toBeVisible();
+  await expect.poll(() => wrote('noa').length, { timeout: 10_000 }).toBe(1);
+  expect(fb.calls[0].url).toContain('accounts:signUp');
+  const sent = wrote('noa')[0];
   expect(sent.auth).toBe('Bearer tok');
-  expect(Object.keys(sent.body.fields).sort()).toEqual(['at', 'avatar', 'name', 'points']);
-  expect(sent.body.fields).toMatchObject({ name: { stringValue: 'נועה' }, avatar: { stringValue: '🐼' }, points: { integerValue: '12' } });
+  expect(Object.keys(sent.body.fields).sort()).toEqual(['at', 'avatar', 'name', 'points', 'uid']);
+  expect(sent.body.fields).toMatchObject({ name: { stringValue: 'Noa' }, uid: { stringValue: 'me1' }, avatar: { stringValue: '🐼' }, points: { integerValue: '12' } });
   // Home: the points open the table: the ten highest, the child's own row marked; nothing is said until 👂
-  await page.evaluate(() => (window as any).__butz.go({ name: 'home' }));
   await tap(page, 'nav-scores');
   await expect(page.getByTestId('scores')).toBeVisible();
-  await expect(page.getByTestId('score-mine')).toHaveAttribute('aria-label', '2 נועה 12');
+  await expect(page.getByTestId('score-mine')).toHaveAttribute('aria-label', '2 Noa 12');
   await expect(page.getByTestId('score-row')).toHaveCount(2);
   await expect(page.getByTestId('score-row').first()).toHaveAttribute('aria-label', '1 דן 50');
   expect(await spoken(page)).toEqual([]);
@@ -1173,21 +1177,64 @@ test('top scores: nothing is sent until a parent joins the table; then the name 
   // no network: only "no internet" and 🔄, which loads the table again
   await tap(page, 'close');
   await expect(page.getByTestId('home')).toBeVisible();
-  down = true;
+  fb.down = true;
   await tap(page, 'nav-scores');
   await expect(page.getByTestId('scores-offline')).toBeVisible();
   await expect(page.getByTestId('score-mine')).toHaveCount(0);
-  down = false;
+  fb.down = false;
   await tap(page, 'scores-retry');
   await expect(page.getByTestId('score-mine')).toBeVisible();
-  // the parent leaves the table: the row is removed, and the points are no button again
+  // the parents area: another player's name is refused (said there, and in a note on Home); the old row stays
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  await expect(page.getByTestId('board-on')).toBeVisible();
+  await expect(page.getByTestId('board-name')).toHaveValue('Noa');
+  await page.getByTestId('board-name').fill('דן');
+  await expect(page.getByTestId('board-taken')).toBeVisible();
+  await expect.poll(() => wrote('דן').some((c) => c.status === 403), { timeout: 10_000 }).toBe(true);
+  expect(fb.rows['דן'].uid.stringValue).toBe('other1');
+  expect(fb.rows.noa).toBeTruthy();
+  await page.evaluate(() => (window as any).__butz.go({ name: 'home' }));
+  await expect(page.getByTestId('name-taken')).toContainText('דן');
+  await tap(page, 'nav-scores');
+  await expect(page.getByTestId('score-row')).toHaveCount(3);
+  await expect(page.getByTestId('score-mine')).toHaveCount(0);
+  // a free name: the row moves to it (the old one is removed), and the note goes
+  await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  await page.getByTestId('board-name').fill('נועה');
+  await expect(page.getByTestId('board-free')).toBeVisible();
+  await expect.poll(() => wrote('noa', 'DELETE').length, { timeout: 10_000 }).toBe(1);
+  expect(fb.rows['נועה']).toMatchObject({ name: { stringValue: 'נועה' }, uid: { stringValue: 'me1' } });
+  expect(fb.rows.noa).toBeUndefined();
+  await page.evaluate(() => (window as any).__butz.go({ name: 'home' }));
+  await expect(page.getByTestId('home')).toBeVisible();
+  await expect(page.getByTestId('name-taken')).toHaveCount(0);
+  // the parent leaves the table: the row is removed, and the points are no button
   await page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
   await tap(page, 'board-toggle');
   await expect(page.getByTestId('board-on')).toHaveCount(0);
-  await expect.poll(() => calls.filter((c) => c.method === 'DELETE').length, { timeout: 10_000 }).toBe(1);
-  expect(calls.find((c) => c.method === 'DELETE')!.url).toContain('/documents/butzPlayers/me1');
+  await expect.poll(() => wrote('נועה', 'DELETE').length, { timeout: 10_000 }).toBe(1);
+  expect(Object.keys(fb.rows).sort()).toEqual(['gal', 'דן']);
   await page.evaluate(() => (window as any).__butz.go({ name: 'home' }));
   await expect(page.getByTestId('home')).toBeVisible();
   await expect(page.getByTestId('nav-scores')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('top scores: at setup a name that another player has is refused, a free one starts the game; a child with no points yet has no row', async ({ page }) => {
+  const errors = trackErrors(page);
+  const fb = await fakeFirebase(page, { 'דן': scoreRow('דן', 'other1', 50) });
+  await page.addInitScript(FAKE_SPEECH);
+  await page.goto('/');
+  await tap(page, 'gender-boy');
+  await page.getByTestId('name').fill('דן');
+  await tap(page, 'start');
+  await expect(page.getByTestId('setup-name-taken')).toBeVisible();
+  await expect(page.getByTestId('setup-details')).toBeVisible();
+  await page.getByTestId('name').fill('גל');
+  await expect(page.getByTestId('setup-name-taken')).toHaveCount(0);
+  await tap(page, 'start');
+  await expect(page.getByTestId('placement-intro')).toBeVisible();
+  await page.waitForTimeout(3000);
+  expect(fb.calls.filter((c) => c.method === 'PATCH')).toEqual([]);
   expect(errors).toEqual([]);
 });

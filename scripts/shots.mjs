@@ -15,6 +15,8 @@ for (const [tag, viewport] of [['tablet', { width: 1024, height: 768 }], ['phone
   const page = await browser.newPage({ viewport, deviceScaleFactor: tag === 'phone' ? 2.6667 : 2 });
   await page.addInitScript(FAKE);
   const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `${out}/${tag}-${name}.png` }); };
+  // the top scores table is on by default: screenshots never reach the real Firebase project
+  await page.route(/identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|firestore\.googleapis\.com/, (route) => route.abort());
   await page.goto('http://localhost:8099/');
   await page.getByTestId('setup').waitFor();
   await shot('01-setup');

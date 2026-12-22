@@ -51,9 +51,9 @@ EAS Build / `eas.json` are not used.
    write the SHA-1 of `twa-manifest.json` into `manifest-checksum.txt` (no newline).
 4. Listing: `store/play-icon-512.png`, `store/feature-graphic-1024x500.png`, `store/screenshots/` (phone 1080×1920,
    tablet 2048×1536; regenerate with `scripts/shots.mjs`).
-   Audience 5-8 → *Designed for Families*: privacy policy URL required (works offline, no ads, no purchases; the app
-   collects nothing unless a parent joins the top scores table); Data safety form: since the top scores table (22 Dec
-   2026) it must declare the table name, the points and the device's anonymous id, optional, sent only after a parent joins.
+   Audience 5-8 → *Designed for Families*: privacy policy URL required (works offline, no ads, no purchases; the top scores
+   table sends the name, the friend and the points until a parent leaves it); Data safety form (updated 22 Dec 2026):
+   Name, User IDs and Other actions, collected, optional, for app functionality.
 
 ### Expo changes fast
 
@@ -84,7 +84,7 @@ src/engine/             PURE TypeScript, no React/RN — all teaching logic, uni
   pets.ts               points (`addPoint`; how many: `gameReward` in economy.ts), eggs opened by the high score (`EGG_POINTS`), paying on the tap (`pay`), growth (`GROW`)
   validate.ts           content invariants + nikud lint + emoji ≤ Unicode 13 (used by tests and npm run validate)
 src/state/store.ts      profiles (local AsyncStorage key 'butz:v1', gender per child), settings (fixed to DEFAULT_SETTINGS: no grown-ups area), navigation
-src/services/           speech.ts (clips first, else TTS: the browser's engine directly on the web, expo-speech on native), clips.ts (+ generated clips.generated.ts), sfx.ts + webSound.ts (Web Audio on the web), backButton.ts, scores.ts (the top scores table: Firebase over fetch, only after a parent joined)
+src/services/           speech.ts (clips first, else TTS: the browser's engine directly on the web, expo-speech on native), clips.ts (+ generated clips.generated.ts), sfx.ts + webSound.ts (Web Audio on the web), backButton.ts, scores.ts (the top scores table: Firebase over fetch, until a parent leaves it)
 src/ui/                 theme.ts, kit.tsx (Big, Tile, TopBar, HelpButton 👂, ListenButton 🔊, Pop…), Butz.tsx, LiveSticker.tsx,
                         PetStage.tsx (a pet alive: idle, taps, food, toy and growing motions; eggs that crack), petArt.ts
 src/games/              GameHost.tsx (silent by default, help levels, visual feedback, stars) + mechanics.tsx
@@ -115,7 +115,7 @@ tests/e2e/app.spec.ts   Playwright flows; scripts/serve.mjs serves dist/
 9. **R-N7** Anything said *to* the child is gendered: add `[boy, girl]` to `phrases.ts` (or `mission` in `curriculum.ts`).
 10. Engine files import each other **with `.ts` extensions** (Node runs them natively); UI files import the engine without.
 11. Child screens: tap-only (no drag, except the Writing Workshop board); no timers, lives or lost rewards; no leaderboard but the top scores
-    table a parent joins (Status).
+    table (Status).
     The pets are reachable at once (the first egg is open from the start). Every game is open from the map (`openPlaySpec`).
 12. Emoji must exist in Unicode 13 (older tablets); `npm run validate` rejects newer ones.
 
@@ -190,7 +190,7 @@ tests/e2e/app.spec.ts   Playwright flows; scripts/serve.mjs serves dist/
 | Butz has a woman's voice (owner, 2 Dec 2026) | device TTS picks a female Hebrew voice first (Hila on Edge/Windows, Carmit on Apple; by name, `speech.ts`), a male one only if there is no other; clips default to `he-IL-HilaNeural` |
 | v1 games: soundTwins, firstSoundMarket, nikudSorter, missingSound, shvaSubmarine, ahvyDetectives, longWordMaze, storyRehearsal, whatNext, drawWhatYouRead; parent voice recording | not started |
 | Teacher spot-check of the stories | recommended before a public release |
-| Top scores table (owner, 22 Dec 2026; like the English Quiz's, in a collection of its own; both languages) | off until a parent joins it in the parents area (`board-toggle`, with the name shown in the table, `board-name`: a nickname is fine; `Profile.board`); until then nothing is sent and no sign-in is made. Joined: the device signs in anonymously to Firebase project ravivh-apps (REST over `fetch`, no SDK; the sign-in is kept in AsyncStorage `butz:cloud`, apart from `butz:v1`) and keeps one document `butzPlayers/<sign-in id>` = `{ name, avatar, points, at }`, written a few seconds after the name or the points 🏆 change (`src/services/scores.ts`; format in `src/engine/scores.ts`; rules block to paste into Firestore → Rules: `docs/firestore-butz.rules`). The points on Home then open the table (`nav-scores` → `scores`): the ten highest and the child's own row, marked (after the ten when not among them); offline it shows "no internet" and 🔄. Leaving deletes the document (tried again later when offline). **Never write to, sign in to or query the real Firebase project from tests or by hand without asking**: the e2e test answers Firebase's addresses itself. E2E: `top scores: nothing is sent until a parent joins…` | done; the rules block must be pasted in the Firebase console by the owner |
+| Top scores table (owner, 22 Dec 2026; like the English Quiz's, in a collection of its own; both languages) | **on by default** (first built as off until a parent joined): a child with a name and at least one point 🏆 has a row, until a parent leaves the table in the parents area (`board-toggle`; `Profile.board`, read through `boardOf`); no points yet or no name = nothing is written. The device signs in anonymously to Firebase project ravivh-apps (REST over `fetch`, no SDK; the sign-in and the row it holds are kept in AsyncStorage `butz:cloud`, apart from `butz:v1`). **Names are unique, as in the English Quiz**: the row is `butzPlayers/<the name, lower-cased>` (`scoreKey`) = `{ name, uid, avatar, points, at }`, and only the device that took the name first (`uid`) can change or remove it (`src/services/scores.ts`; format in `src/engine/scores.ts`; rules block for Firestore → Rules: `docs/firestore-butz.rules`). A name another player has: refused at setup before the game starts (`setup-name-taken`; 3 s at most, offline the game just starts), marked in the parents area a moment after typing (`board-name`, `board-taken` / `board-free`), and when the write is refused Home shows a note for the parents (`name-taken`) and the child has no row until a free name is chosen. A new name moves the row (the old one is removed). The points on Home open the table (`nav-scores` → `scores`): the ten highest and the child's own row, marked (after the ten when not among them); offline it shows "no internet" and 🔄. Leaving deletes the row (tried again later when offline). **Never write to, sign in to or query the real Firebase project from tests or by hand without asking**: every e2e test cuts off Firebase's addresses (`beforeEach`, also `scripts/shots.mjs`), and the top scores tests answer them themselves (`fakeFirebase`). E2E: `top scores: on by default…`, `top scores: at setup a name that another player has…` | done |
 | Privacy policy page (needed by Google Play for a kids app) | done: https://ravivh.com/butz/privacy.html |
 
 ## Gotchas

@@ -1,15 +1,16 @@
 /* The top scores table (owner, 22 Dec 2026): the ten children with the most points 🏆, and the child's own row (marked;
-   after the ten when it is not among them). Reached from the points on Home, only after a parent joined the table in
-   the parents area. Nothing to tap but 👂 and the way back; without a network only "no internet" and 🔄. */
+   after the ten when it is not among them). Reached from the points on Home, unless a parent left the table in the
+   parents area. Nothing to tap but 👂 and the way back; without a network only "no internet" and 🔄. */
 import { useCallback, useEffect, useState } from 'react';
+import { scoreKey } from '../engine/scores';
 import { ScrollView, Text, View } from 'react-native';
-import { back, useProfile } from '../state/store';
+import { back, boardOf, useProfile } from '../state/store';
 import { Big, Card, HelpButton, Screen, TopBar, Txt } from '../ui/kit';
 import { ROW, useLayout, usePalette } from '../ui/theme';
 import { P, T } from '../ui/i18n';
 import { g } from '../engine/phrases';
 import { withMine, type Score } from '../engine/scores';
-import { tableName, topScores } from '../services/scores';
+import { scoresInfo, tableName, topScores } from '../services/scores';
 
 const MEDAL = ['🥇', '🥈', '🥉'];
 
@@ -26,7 +27,8 @@ export function ScoresScreen() {
   }, []);
   useEffect(load, [load]);
   const rows = typeof data === 'object'
-    ? withMine(data.top, p.board?.on ? { id: data.me, name: tableName(p), avatar: p.avatar, points: p.pets.points } : null).rows
+    ? withMine(data.top, // the child's own row: not after a parent left the table, without a name, or while the name is another player's
+      boardOf(p).on && scoreKey(tableName(p)) && !scoresInfo().taken ? { id: scoreKey(tableName(p)), uid: data.me, name: tableName(p), avatar: p.avatar, points: p.pets.points } : null).rows
     : [];
   return (
     <Screen testID="scores">

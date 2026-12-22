@@ -34,9 +34,12 @@ const HE = {
   previewNote: '👀 דוגמה ברמה הנוכחית. אפשר לנסות; שום דבר לא נשמר.', noExample: 'אין דוגמה כרגע', anotherExample: 'דוגמה נוספת',
   language: 'שפת המשחק', languageNote: 'מטבעות הכסף והזהב, הנקודות וחיות המחמד משותפים לשתי השפות. ההתקדמות נשמרת לכל שפה בנפרד.',
   lock: 'נעילה', locked: '🔒 נעול', open: '🔓 פתוח', lockNote: 'משחק נעול לא מופיע ברשימת המשחקים. משחק אחד לפחות נשאר פתוח.',
-  board: 'טבלת השיאים', boardName: 'השם בטבלה (אפשר כינוי)', boardJoin: 'הצטרפות', boardLeave: 'יציאה מהטבלה', boardOn: '✓ בטבלה',
-  boardNote: 'כל עוד לא הצטרפתם, שום דבר לא נשלח מהמכשיר. אחרי ההצטרפות השם שכאן, הדמות והנקודות 🏆 נשמרים בשרת (Google Firebase) ומוצגים לילדים אחרים שבטבלה. '
-    + 'לחיצה על הנקודות 🏆 במסך הבית פותחת את עשרת הראשונים. יציאה מהטבלה מוחקת את השורה מהשרת.',
+  boardTaken: '✗ השם תפוס: בחרו שם אחר', boardFree: '✓ השם פנוי', boardNoName: 'בלי שם אין שורה בטבלה',
+  nameTaken: (name: string) => `🏆 להורים: השם "${name}" כבר תפוס בטבלת השיאים, ולכן הנקודות לא מופיעות בה. אפשר לבחור שם אחר בבקרת הורים.`,
+  setupTaken: 'השם הזה כבר תפוס בטבלת השיאים. בחרו שם אחר.',
+  board: 'טבלת השיאים', boardName: 'השם בטבלה (אפשר כינוי; כל שם שייך לשחקן אחד)', boardJoin: 'הצטרפות', boardLeave: 'יציאה מהטבלה', boardOn: '✓ בטבלה',
+  boardNote: 'השם שכאן, הדמות והנקודות 🏆 נשמרים בשרת (Google Firebase) ומוצגים לילדים אחרים שבטבלה, מהנקודה הראשונה. '
+    + 'לחיצה על הנקודות 🏆 במסך הבית פותחת את עשרת הראשונים. יציאה מהטבלה מוחקת את השורה מהשרת, ושום דבר לא נשלח עוד.',
 };
 for (const [k, v] of Object.entries(HE)) if (typeof v === 'string') (HE as Record<string, unknown>)[k] = v.normalize('NFC');
 HE.script = { print: HE.script.print.normalize('NFC'), cursive: HE.script.cursive.normalize('NFC'), upper: HE.script.upper, lower: HE.script.lower };
@@ -67,9 +70,12 @@ const EN: typeof HE = {
   previewNote: '👀 An example at the current level. You can try it; nothing is saved.', noExample: 'No example right now', anotherExample: 'Another example',
   language: 'Game language', languageNote: 'Silver and gold coins, points and pets are shared by both languages. Progress is kept for each language.',
   lock: 'Lock', locked: '🔒 Locked', open: '🔓 Open', lockNote: 'A locked game is not in the games list. At least one game stays open.',
-  board: 'Top scores table', boardName: 'Name in the table (a nickname is fine)', boardJoin: 'Join', boardLeave: 'Leave the table', boardOn: '✓ In the table',
-  boardNote: 'Until you join, nothing leaves this device. After joining, the name here, the friend picture and the points 🏆 are kept on a server (Google Firebase) and shown to the other children in the table. '
-    + 'A tap on the points 🏆 on the home screen opens the top ten. Leaving the table deletes the row from the server.',
+  boardTaken: '✗ This name is taken: choose another', boardFree: '✓ The name is free', boardNoName: 'Without a name there is no row in the table',
+  nameTaken: (name: string) => `🏆 For parents: the name "${name}" is already taken in the top scores table, so the points do not show there. You can choose another name in Parent control.`,
+  setupTaken: 'This name is already taken in the top scores table. Choose another.',
+  board: 'Top scores table', boardName: 'Name in the table (a nickname is fine; each name belongs to one player)', boardJoin: 'Join', boardLeave: 'Leave the table', boardOn: '✓ In the table',
+  boardNote: 'The name here, the friend picture and the points 🏆 are kept on a server (Google Firebase) and shown to the other children in the table, from the first point. '
+    + 'A tap on the points 🏆 on the home screen opens the top ten. Leaving the table deletes the row from the server, and nothing more is sent.',
 };
 
 export let LANG: Lang = 'he';

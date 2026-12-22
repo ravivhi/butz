@@ -3,7 +3,7 @@
    the hidden level, and "צפה בדוגמה" (an example at the child's current level, nothing is recorded).
    Owner, 3 Dec 2026: the language the child plays in (Hebrew or English) at the top, and a lock on every game (a locked
    game is not in the games list; one stays open). Grown-up text is plain (no nikud), in the child's language. */
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { GameId } from '../engine/curriculum';
 import type { Item } from '../engine/generators';
@@ -11,8 +11,9 @@ import { parentSummary, type GameStatus } from '../engine/report';
 import { gameLevel, maxLevel } from '../engine/learner';
 import { makeRng } from '../engine/rng';
 import { LANGS, PACKS, type Lang } from '../engine/pack';
-import { back, go, home, isLocked, knownFor, learnerOf, replace, setBoard, setLanguage, toggleLock, useProfile, type Profile } from '../state/store';
-import { NAME_MAX } from '../engine/scores';
+import { back, boardOf, go, home, isLocked, knownFor, learnerOf, replace, setBoard, setLanguage, toggleLock, useProfile, type Profile } from '../state/store';
+import { NAME_MAX, scoreKey } from '../engine/scores';
+import { nameFree } from '../services/scores';
 import { Big, Card, CoinAmount, Screen, TopBar, Txt } from '../ui/kit';
 import { DIR, FONT, ROW, START, useLayout, usePalette } from '../ui/theme';
 import { LANG, P, T } from '../ui/i18n';
@@ -125,13 +126,22 @@ function VoiceCheck({ onShow }: { onShow: () => void }) {
   );
 }
 
-/** The top scores table (owner, 22 Dec 2026): off until a parent joins here; the name shown there may be a nickname. */
+/** The top scores table (owner, 22 Dec 2026): on by default; a parent leaves it here; the name shown there may be a nickname. */
 function BoardCard() {
   const p = useProfile()!;
   const pal = usePalette();
   const { s, t } = useLayout();
-  const on = !!p.board?.on;
-  const [name, setName] = useState(p.board?.name ?? p.name);
+  const on = boardOf(p).on;
+  const [name, setName] = useState(boardOf(p).name);
+  // a name is one player's: a moment after typing, the table is asked whether this one is free (nothing shown offline)
+  const [free, setFree] = useState<'' | 'free' | 'taken'>('');
+  useEffect(() => {
+    setFree('');
+    if (!on || !scoreKey(name)) return;
+    let live = true;
+    const t = setTimeout(() => { nameFree(name).then((r) => { if (live && r !== 'offline') setFree(r); }); }, 700);
+    return () => { live = false; clearTimeout(t); };
+  }, [name, on]);
   const type = (x: string) => { setName(x); if (on) setBoard({ name: x }); };
   return (
     <Card style={{ gap: s(8) }}>
@@ -145,6 +155,8 @@ function BoardCard() {
       <Txt size={15} font="uiMed" center={false}>{T.boardName}</Txt>
       <TextInput testID="board-name" value={name} onChangeText={type} maxLength={NAME_MAX} accessibilityLabel={T.boardName}
         style={{ fontFamily: FONT.ui, fontSize: t(20), borderWidth: s(2), borderColor: pal.line, borderRadius: s(14), padding: s(8), textAlign: START, writingDirection: DIR, color: pal.ink, backgroundColor: '#FFFFFF' }} />
+      {on && !scoreKey(name) ? <Txt size={15} font="uiHeavy" color={pal.bad} center={false}>{T.boardNoName}</Txt> : null}
+      {free ? <View testID={'board-' + free}><Txt size={15} font="uiHeavy" color={free === 'taken' ? pal.bad : pal.good} center={false}>{free === 'taken' ? T.boardTaken : T.boardFree}</Txt></View> : null}
       <Txt size={14} font="uiMed" color={pal.soft} center={false}>{T.boardNote}</Txt>
     </Card>
   );

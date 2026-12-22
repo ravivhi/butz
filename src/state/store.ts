@@ -1,5 +1,5 @@
 /* App state: child profiles on this device, settings, navigation. Local only (SPEC R-PR), but for the top scores table
-   a parent may join (`Profile.board`, sent by src/services/scores.ts). Tiny external store. */
+   (`boardOf`, sent by src/services/scores.ts; a parent can leave it). Tiny external store. */
 import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -52,8 +52,8 @@ export interface Profile {
   learnerEn?: Learner;
   /** Games a parent locked: not in the games list. */
   locked?: string[];
-  /** The top scores table: set once a parent joined it in the parents area (`on`), with the name shown there. Without it
-      nothing about the child leaves the device. */
+  /** The top scores table: what a parent chose in the parents area (in it or not, and the name shown there). Not set =
+      in the table under the child's name (owner, 22 Dec 2026: on by default); read it through `boardOf`. */
   board?: Board;
 }
 
@@ -156,10 +156,12 @@ export const isLocked = (p: Profile, game: string): boolean => !!p.locked?.inclu
 export function setLanguage(lang: Lang): void {
   updateProfile((p) => { p.lang = lang; });
 }
+/** The child's place in the top scores table: in it, under the child's name, until a parent leaves it or changes the name. */
+export const boardOf = (p: Profile): Board => p.board ?? { on: true, name: p.name };
 /** The parents area: join or leave the top scores table, or change the name shown in it. */
 export function setBoard(change: Partial<Board>): void {
   updateProfile((p) => {
-    const b = { on: false, name: p.name, ...p.board, ...change };
+    const b = { ...boardOf(p), ...change };
     p.board = { on: b.on, name: boardName(b.name) };
   });
 }

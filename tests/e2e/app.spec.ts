@@ -135,7 +135,8 @@ async function playUntil(page: Page, until: string, opts: { wrong?: boolean; max
       const safe = (p: Promise<unknown>) => p.catch(() => { last = ''; });
       if (s.phase === 'mission' && await visible(page, 'go')) await safe(tap(page, 'go'));
       else if (s.phase === 'demo' && await visible(page, 'try')) await safe(tap(page, 'try'));
-      else if (s.phase === 'done' && await visible(page, 'next-activity')) await safe(tap(page, 'next-activity'));
+      // the end screen may appear just after the check above: when it is the one waited for, never tap it away
+      else if (s.phase === 'done' && until !== 'activity-done' && await visible(page, 'next-activity')) await safe(tap(page, 'next-activity'));
       else if (s.phase === 'play' && s.item) { missed.add(s.key); await safe(answer(page, s, miss)); }
     }
     await page.waitForTimeout(120);

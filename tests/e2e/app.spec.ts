@@ -1238,3 +1238,47 @@ test('top scores: at setup a name that another player has is refused, a free one
   expect(fb.calls.filter((c) => c.method === 'PATCH')).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('parents area: the child\'s name can be changed; the row in the table moves with it, a taken name is refused, and a nickname in the table stays', async ({ page }) => {
+  const errors = trackErrors(page);
+  const fb = await fakeFirebase(page, { 'דן': scoreRow('דן', 'other1', 50) });
+  await seeded(page);
+  await expect.poll(() => !!fb.rows.noa, { timeout: 10_000 }).toBe(true);
+  const parent = () => page.evaluate(() => (window as any).__butz.go({ name: 'parent' }));
+  const childName = () => page.evaluate(() => (window as any).__butz.getState().profiles[0].name as string);
+  await parent();
+  await expect(page.getByTestId('child-name')).toHaveValue('Noa');
+  // another player's name: refused, nothing changes
+  await page.getByTestId('child-name').fill('דן');
+  await tap(page, 'child-name-save');
+  await expect(page.getByTestId('child-name-taken')).toBeVisible();
+  expect(await childName()).toBe('Noa');
+  // an empty name is never saved
+  await page.getByTestId('child-name').fill('  ');
+  await page.getByTestId('child-name').press('Enter');
+  expect(await childName()).toBe('Noa');
+  // a free one: the child's name, the table's name and the row all change; the progress stays
+  await page.getByTestId('child-name').fill('מיה');
+  await tap(page, 'child-name-save');
+  await expect(page.getByTestId('child-name-saved')).toBeVisible();
+  await expect(page.getByTestId('board-name')).toHaveValue('מיה');
+  await expect.poll(() => Object.keys(fb.rows).sort(), { timeout: 10_000 }).toEqual(['דן', 'מיה'].sort());
+  await page.evaluate(() => (window as any).__butz.go({ name: 'home' }));
+  await expect(page.getByTestId('avatar')).toHaveAttribute('aria-label', 'מיה');
+  expect(await page.evaluate(() => (window as any).__butz.getState().profiles[0].pets.points)).toBe(12);
+  // a nickname in the table is kept when the child's name changes
+  await parent();
+  await page.getByTestId('board-name').fill('כוכב');
+  await expect.poll(() => !!fb.rows['כוכב'], { timeout: 10_000 }).toBe(true);
+  await page.getByTestId('child-name').fill('נועה');
+  await tap(page, 'child-name-save');
+  await expect(page.getByTestId('child-name-saved')).toBeVisible();
+  await expect(page.getByTestId('board-name')).toHaveValue('כוכב');
+  expect(await childName()).toBe('נועה');
+  expect(fb.rows['נועה']).toBeUndefined();
+  // kept after the app is opened again
+  await page.waitForTimeout(1000);
+  await page.reload();
+  await expect(page.getByTestId('avatar')).toHaveAttribute('aria-label', 'נועה');
+  expect(errors).toEqual([]);
+});

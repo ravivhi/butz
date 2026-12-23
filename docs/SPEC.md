@@ -692,7 +692,8 @@ first point the device signs in anonymously to Firebase (project ravivh-apps) an
 name itself (lower-cased), so a name is unique and belongs to the device that took it first (`src/engine/scores.ts`,
 `src/services/scores.ts`, rules in `docs/firestore-butz.rules`). The name is the one given at setup, where a name that
 another player has is refused; a child with no name has no row. In the parents area (behind the gate) a parent can
-change the name (a nickname is fine; a taken one is marked) or leave the table, which deletes the document. The points
+change the child's name (the table's name goes along; owner, 23 Dec 2026), give the table a nickname instead (a taken
+name is refused or marked), or leave the table, which deletes the document. The points
 🏆 on Home open the table: the ten highest and the child's own row. No ranks are spoken or pushed at the child, and
 nothing is ever lost.
 

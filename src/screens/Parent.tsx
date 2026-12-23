@@ -11,8 +11,8 @@ import { parentSummary, type GameStatus } from '../engine/report';
 import { gameLevel, maxLevel } from '../engine/learner';
 import { makeRng } from '../engine/rng';
 import { LANGS, PACKS, type Lang } from '../engine/pack';
-import { back, boardOf, go, home, isLocked, knownFor, learnerOf, replace, setBoard, setLanguage, toggleLock, useProfile, type Profile } from '../state/store';
-import { NAME_MAX, scoreKey } from '../engine/scores';
+import { back, boardFollows, boardOf, go, home, isLocked, knownFor, learnerOf, renameChild, replace, setBoard, setLanguage, toggleLock, useProfile, type Profile } from '../state/store';
+import { NAME_MAX, boardName, scoreKey } from '../engine/scores';
 import { nameFree } from '../services/scores';
 import { Big, Card, CoinAmount, Screen, TopBar, Txt } from '../ui/kit';
 import { DIR, FONT, ROW, START, useLayout, usePalette } from '../ui/theme';
@@ -127,12 +127,54 @@ function VoiceCheck({ onShow }: { onShow: () => void }) {
 }
 
 /** The top scores table (owner, 22 Dec 2026): on by default; a parent leaves it here; the name shown there may be a nickname. */
+/** The child's name (owner, 23 Dec 2026): changed here at any time, with a button, so half a name is never kept. When the
+    top scores table shows this name, it is asked first whether another player has it (3 s at most; offline it is just
+    changed, and Home tells the parents later if it is taken). */
+function NameCard() {
+  const p = useProfile()!;
+  const pal = usePalette();
+  const { s, t } = useLayout();
+  const [name, setName] = useState(p.name);
+  const [state, setState] = useState<'' | 'asking' | 'taken' | 'saved'>('');
+  const typed = useRef(name); // what the field holds now: it may change while the table is asked
+  const next = boardName(name);
+  const type = (x: string) => { typed.current = x; setName(x); setState(''); };
+  const save = async () => {
+    if (!next || next === p.name || state === 'asking') return;
+    if (boardOf(p).on && boardFollows(p)) {
+      setState('asking');
+      const free = await Promise.race([nameFree(next), new Promise<'offline'>((r) => setTimeout(() => r('offline'), 3000))]);
+      if (typed.current !== name) return;
+      if (free === 'taken') { setState('taken'); return; }
+    }
+    renameChild(next);
+    type(next);
+    setState('saved');
+  };
+  return (
+    <Card style={{ gap: s(8) }}>
+      <Txt size={18} font="uiHeavy" center={false}>{`✏️ ${T.childName}`}</Txt>
+      <View style={{ flexDirection: ROW, alignItems: 'center', gap: s(8) }}>
+        <TextInput testID="child-name" value={name} onChangeText={type} onSubmitEditing={save} maxLength={NAME_MAX} accessibilityLabel={T.childName}
+          style={{ flex: 1, minWidth: 0, fontFamily: FONT.ui, fontSize: t(20), borderWidth: s(2), borderColor: pal.line, borderRadius: s(14), padding: s(8), textAlign: START, writingDirection: DIR, color: pal.ink, backgroundColor: '#FFFFFF' }} />
+        <Big label={T.save} size="s" color={pal.green} disabled={!next || next === p.name || state === 'asking'} onPress={save} testID="child-name-save" />
+      </View>
+      {state === 'taken' || state === 'saved' ? (
+        <View testID={'child-name-' + (state === 'taken' ? 'taken' : 'saved')}>
+          <Txt size={15} font="uiHeavy" color={state === 'taken' ? pal.bad : pal.good} center={false}>{state === 'taken' ? T.setupTaken : T.nameSaved}</Txt>
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
 function BoardCard() {
   const p = useProfile()!;
   const pal = usePalette();
   const { s, t } = useLayout();
   const on = boardOf(p).on;
   const [name, setName] = useState(boardOf(p).name);
+  useEffect(() => { setName(boardOf(p).name); }, [p.name]); // eslint-disable-line react-hooks/exhaustive-deps -- the child was renamed above
   // a name is one player's: a moment after typing, the table is asked whether this one is free (nothing shown offline)
   const [free, setFree] = useState<'' | 'free' | 'taken'>('');
   useEffect(() => {
@@ -211,6 +253,8 @@ export function ParentArea() {
             </View>
             <Txt size={14} font="uiMed" color={pal.soft} center={false}>{T.languageNote}</Txt>
           </Card>
+
+          <NameCard />
 
           {/* today + the one-glance line */}
           <Card style={{ flexDirection: ROW, alignItems: 'center', justifyContent: 'space-around', flexWrap: 'wrap', gap: s(10) }}>

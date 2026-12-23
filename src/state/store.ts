@@ -165,6 +165,17 @@ export function setBoard(change: Partial<Board>): void {
     p.board = { on: b.on, name: boardName(b.name) };
   });
 }
+/** The table shows the child's own name (not a nickname a parent chose for it), so it changes together with it. */
+export const boardFollows = (p: Profile): boolean => boardName(boardOf(p).name) === boardName(p.name);
+/** The parents area: change the child's name (never to an empty one). The table's name goes along, unless it is a nickname. */
+export function renameChild(name: string): void {
+  const next = boardName(name);
+  if (!next) return;
+  updateProfile((p) => {
+    if (p.board && boardFollows(p)) p.board = { ...p.board, name: next };
+    p.name = next;
+  });
+}
 /** The parents area: lock or unlock a game. */
 export function toggleLock(game: string): void {
   updateProfile((p) => { p.locked = isLocked(p, game) ? p.locked!.filter((g) => g !== game) : [...(p.locked ?? []), game]; });

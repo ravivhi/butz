@@ -71,6 +71,9 @@ DRAWN: dict[str, list[list[list[tuple[float, float]]]]] = {
             (165, 150), (134, 160), (118, 158)]]],
 }
 
+# Points cut off the end of a letter's last stroke: the font's pe curls on until it meets its own bottom line (owner, 25 Dec 2026).
+TRIM = {'פ': 3}
+
 
 def catmull(pts, n=8):
     """A smooth curve through the control points (Catmull-Rom), n samples per span."""
@@ -264,6 +267,8 @@ def main():
         raw.sort(key=lambda s: (-max(q[0] for q in s), min(q[1] for q in s)))
         fix = FIX.get(ch)
         strokes = [[q for k, pc in enumerate(st) for q in (piece(raw, *pc) if k == 0 else piece(raw, *pc)[1:])] for st in fix] if fix else raw
+        if ch in TRIM:
+            strokes[-1] = strokes[-1][:-TRIM[ch]]
         dump.append(f"{ch} " + " | ".join(f"{i}: " + " ".join(f"{round(x)},{round(y)}" for x, y in rdp(s, 6)) for i, s in enumerate(raw)))
         line_y = lambda fy: round(MARGIN + vpad + (hi - fy) * scale)
         out[ch] = {"strokes": strokes, "base": line_y(0), "mid": line_y(XHEIGHT)}

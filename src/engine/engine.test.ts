@@ -293,6 +293,15 @@ test('letter writing: every letter shape has print and cursive strokes; checkpoi
   assert.deepEqual(strokesOf('bet'), strokesOf('vet'), 'בּ and ב are written the same way');
 });
 
+test('letter writing: both lines of a print mem start at one point; a cursive pe ends before it reaches its own line (owner, 25 Dec 2026)', () => {
+  const [roof, leg] = strokesOf('mem').map((d) => samplePath(d, 2)[0]);
+  assert.deepEqual(roof, leg);
+  const pts = samplePath(CURSIVE['פ'].strokes[0], 200);
+  const end = pts[pts.length - 1];
+  // the board draws a cursive line 22 wide: nothing but the end's own last curl may come near it
+  assert.ok(pts.slice(0, 150).every((p) => Math.hypot(p.x - end.x, p.y - end.y) > 30), 'the end stays clear of the letter');
+});
+
 test('planner: a new child gets the first letter taught + practice; a story comes once the child can read', () => {
   const l = learnerWith([]);
   const plan = planSession({ learner: l, known: knownUnits(l), now: NOW, minutes: 8, storyToday: false, rng: makeRng(3), spine: DEFAULT_SPINE });

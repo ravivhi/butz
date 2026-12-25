@@ -293,9 +293,14 @@ test('letter writing: every letter shape has print and cursive strokes; checkpoi
   assert.deepEqual(strokesOf('bet'), strokesOf('vet'), 'בּ and ב are written the same way');
 });
 
-test('letter writing: both lines of a print mem start at one point; a cursive pe ends before it reaches its own line (owner, 25 Dec 2026)', () => {
-  const [roof, leg] = strokesOf('mem').map((d) => samplePath(d, 2)[0]);
-  assert.deepEqual(roof, leg);
+test('letter writing: a print mem goes up from the bottom left, over and down, then its tip comes down to that line; a cursive pe ends before it reaches its own line (owner, 25 Dec 2026)', () => {
+  const [body, tip] = strokesOf('mem').map((d) => samplePath(d, 200));
+  assert.ok(body[0].x < 100 && body[0].y > 220 && body[60].y < body[0].y, 'line 1 starts at the bottom left and goes up');
+  const top = body.reduce((a, b) => (b.y < a.y ? b : a));
+  assert.ok(top.x > body[0].x && body[199].y > 220, 'then right and down');
+  const last = tip[tip.length - 1];
+  assert.ok(tip[0].y < 70 && last.y > tip[0].y, 'line 2 goes down from the top');
+  assert.ok(Math.min(...body.map((p) => Math.hypot(p.x - last.x, p.y - last.y))) < 3, 'and ends on line 1');
   const pts = samplePath(CURSIVE['פ'].strokes[0], 200);
   const end = pts[pts.length - 1];
   // the board draws a cursive line 22 wide: nothing but the end's own last curl may come near it

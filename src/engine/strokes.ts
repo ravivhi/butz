@@ -17,8 +17,8 @@ const STROKES: Record<string, string[]> = {
   'י': ['M 130 60 L 162 60 Q 172 60 170 72 L 160 132'],
   'כ': ['M 78 60 L 192 60 Q 220 60 220 88 L 220 212 Q 220 240 192 240 L 78 240'],
   'ל': ['M 92 14 L 92 96 L 204 96 Q 220 96 216 112 L 178 240'],
-  // like the owner's picture (25 Dec 2026): both lines go down the slanted tip from one point, then the arch and the leg part
-  'מ': ['M 80 60 L 108 122 Q 126 62 168 62 Q 222 62 222 120 L 222 206 Q 222 240 190 240 L 150 240', 'M 80 60 L 108 122 L 84 240'],
+  // like the owner's picture (25 Dec 2026): up the leg from the bottom left, over the arch and down; then the slanted tip, down to that line
+  'מ': ['M 84 240 L 108 122 Q 126 62 168 62 Q 222 62 222 120 L 222 206 Q 222 240 190 240 L 150 240', 'M 80 60 L 108 122'],
   'נ': ['M 118 60 L 172 60 Q 184 60 184 72 L 184 240 L 104 240'],
   'ס': ['M 74 60 L 190 60 Q 222 60 222 96 L 222 200 Q 222 240 182 240 L 124 240 Q 84 240 84 200 L 84 62'],
   'ע': ['M 212 60 L 206 204 Q 204 240 166 240 L 76 240', 'M 116 60 L 116 240'],
